@@ -1,9 +1,9 @@
 """Module 4 — The LangGraph lifecycle graph.
 
-Wires all 12 nodes into the single graph described in the spec:
+Wires all 13 nodes into the single graph described in the spec:
 
-  validate_extraction -> load_context -> verify_sender -> detect_duplicate
-    -> detect_anomaly
+  validate_extraction -> load_context -> verify_sender -> confirm_with_biller
+    -> detect_duplicate -> detect_anomaly
     -> llm_action_proposal -> evaluate_policy -> route_decision
       -> [create_approval_task | simulate_payment | reconcile_payment]
         -> (create_approval_task may pause here for a human, then resume into
@@ -15,6 +15,7 @@ from langgraph.graph import END, StateGraph
 
 from app.core.enums import PolicyDecision
 from app.graph.nodes.anomaly import detect_anomaly
+from app.graph.nodes.bbps import confirm_with_biller
 from app.graph.nodes.approval import create_approval_task
 from app.graph.nodes.context import load_context
 from app.graph.nodes.duplicate import detect_duplicate
@@ -57,6 +58,7 @@ def build_graph(checkpointer) -> "CompiledStateGraph":
     graph.add_node("validate_extraction", validate_extraction)
     graph.add_node("load_context", load_context)
     graph.add_node("verify_sender", verify_sender)
+    graph.add_node("confirm_with_biller", confirm_with_biller)
     graph.add_node("detect_duplicate", detect_duplicate)
     graph.add_node("detect_anomaly", detect_anomaly)
     graph.add_node("llm_action_proposal", llm_action_proposal)
@@ -70,7 +72,8 @@ def build_graph(checkpointer) -> "CompiledStateGraph":
     graph.set_entry_point("validate_extraction")
     graph.add_edge("validate_extraction", "load_context")
     graph.add_edge("load_context", "verify_sender")
-    graph.add_edge("verify_sender", "detect_duplicate")
+    graph.add_edge("verify_sender", "confirm_with_biller")
+    graph.add_edge("confirm_with_biller", "detect_duplicate")
     graph.add_edge("detect_duplicate", "detect_anomaly")
     graph.add_edge("detect_anomaly", "llm_action_proposal")
     graph.add_edge("llm_action_proposal", "evaluate_policy")

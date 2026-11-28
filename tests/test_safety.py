@@ -152,6 +152,24 @@ class TestPolicyDecisions:
         result = evaluate_policy(_state(sender_id=None, sender_trusted=False))
         assert result.decision.value == "ALLOW_AUTO_PAY"
 
+    def test_biller_contradiction_blocks_outright(self):
+        """The electricity board saying a different number is not a hint that
+        something is odd -- it is the bill being wrong. Blocked, not queried."""
+        result = evaluate_policy(_state(
+            amount=4999.0,
+            bbps_contradicts=True,
+            bbps_reason="The message asks for 4,999 but MSEDCL says 1,240 is outstanding.",
+        ))
+        assert result.decision.value == "BLOCK_PAYMENT"
+        assert "1,240" in result.reasons[0]
+
+    def test_unreachable_biller_is_not_treated_as_suspicion(self):
+        """If Bharat BillPay is down we learn nothing about the bill. Turning
+        our own outage into a fraud warning would train users to ignore the
+        warnings that matter."""
+        result = evaluate_policy(_state(bbps_confirmed=True, bbps_contradicts=False))
+        assert result.decision.value == "ALLOW_AUTO_PAY"
+
     def test_anomaly_still_stops_a_trusted_sender(self):
         result = evaluate_policy(_state(
             amount=6200.0,

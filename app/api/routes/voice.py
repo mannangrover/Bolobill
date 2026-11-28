@@ -26,9 +26,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.routes.auth import require_current_user
-from app.core.enums import BillStatus, SmsStatus
+from app.core.enums import ApprovalStatus, BillStatus, SmsStatus
 from app.db.session import get_db_session
-from app.models import Account, Biller, SmsMessage, User
+from app.models import Account, Approval, Biller, Bill, SmsMessage, User
 from app.services import hindi_speech as speech
 from app.services import voice_session
 from app.services.bill_submission import submit_bill
@@ -380,3 +380,128 @@ async def voice_inbox(
         cards.append(card)
 
     return {"messages": cards}
+
+
+class FamilyDecision(BaseModel):
+    decision: str = Field(pattern="^(APPROVED|REJECTED)$")
+
+
+@router.post("/approvals/{approval_id}/family-decision")
+async def family_decision(
+    approval_id: uuid.UUID,
+    payload: FamilyDecision,
+    db: AsyncSession = Depends(get_db_session),
+    current_user: User = Depends(require_current_user),
+) -> dict:
+    """The trusted family member decides on a flagged payment.
+
+    In production this is reached from a link in the SMS or call the contact
+    receives, authenticated as them. Here it is the mock approve button in
+    the demo, which is why it still runs under the account holder's session.
+    The distinction that matters -- that the decision was made by the family
+    member and not by the person being pressured -- is recorded either way,
+    because `approver_kind` on the approval says who was asked.
+
+    Resuming is the same `Command(resume=...)` the normal approval route
+    uses, so a family-approved payment goes through the identical graph.
+    """
+    from langgraph.types import Command
+
+    from app.graph.audit import write_audit
+    from app.graph.runtime import get_graph
+
+    approval = await db.get(Approval, approval_id)
+    if approval is None:
+        raise HTTPException(status_code=404, detail="Approval not found")
+
+    bill = await db.get(Bill, approval.bill_id)
+    account = await db.get(Account, bill.account_id) if bill else None
+    if account is None or account.user_id != current_user.id:
+        raise HTTPException(status_code=404, detail="Approval not found")
+
+    if approval.status != ApprovalStatus.PENDING.value:
+        raise HTTPException(status_code=409, detail=f"Already {approval.status}")
+
+    approval.status = (
+        ApprovalStatus.APPROVED.value
+        if payload.decision == "APPROVED"
+        else ApprovalStatus.REJECTED.value
+    )
+    approval.decided_at = datetime.now(timezone.utc)
+    approval.decision_reason = (
+        f"Decided by {current_user.trusted_contact_name or 'the account holder'}"
+    )
+
+    await write_audit(
+        db,
+        correlation_id=str(bill.correlation_id),
+        bill_id=str(bill.id),
+        event_type="user_decided",
+        payload={
+            "approval_id": str(approval.id),
+            "decision": payload.decision,
+            "approver_kind": approval.approver_kind,
+            "notified_contact": approval.notified_contact,
+        },
+    )
+    await db.commit()
+
+    graph = get_graph()
+    result = await graph.ainvoke(
+        Command(resume={"decision": payload.decision}),
+        config={"configurable": {"thread_id": str(bill.correlation_id)}},
+    )
+
+    final_status = result.get("final_bill_status")
+    amount = float(bill.amount)
+
+    if final_status == BillStatus.PAID.value:
+        utterance = speech.payment_done(amount)
+    elif payload.decision == "REJECTED":
+        utterance = speech.cancelled()
+    else:
+        utterance = speech.Utterance(
+            spoken="यह बिल अभी नहीं भरा जा सका।",
+            display="Yeh bill abhi nahi bhara ja saka.",
+            english="This bill could not be paid.",
+        )
+
+    return {
+        "approval_id": str(approval.id),
+        "status": approval.status,
+        "approver_kind": approval.approver_kind,
+        "notified_contact": approval.notified_contact,
+        "final_bill_status": final_status,
+        "say": utterance.to_dict(),
+    }
+
+
+@router.get("/approvals")
+async def voice_approvals(
+    db: AsyncSession = Depends(get_db_session),
+    current_user: User = Depends(require_current_user),
+) -> dict:
+    """Flagged payments still waiting on someone."""
+    result = await db.execute(
+        select(Approval, Bill)
+        .join(Bill, Approval.bill_id == Bill.id)
+        .join(Account, Bill.account_id == Account.id)
+        .where(Account.user_id == current_user.id)
+        .where(Approval.status == ApprovalStatus.PENDING.value)
+        .order_by(Approval.created_at.desc())
+    )
+
+    items = []
+    for approval, bill in result.all():
+        items.append({
+            "id": str(approval.id),
+            "bill_id": str(bill.id),
+            "amount": float(bill.amount),
+            "due_date": bill.due_date.isoformat(),
+            "requested_action": approval.requested_action,
+            "approver_kind": approval.approver_kind,
+            "notified_contact": approval.notified_contact,
+            "created_at": approval.created_at.isoformat(),
+        })
+
+    return {"approvals": items, "trusted_contact": current_user.trusted_contact_name}

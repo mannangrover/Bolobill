@@ -40,6 +40,14 @@ class BillLifecycleState(TypedDict, total=False):
     pressure_score: float
     scam_indicators: list[str]
 
+    # --- confirm_with_biller ---
+    # What Bharat BillPay says is actually outstanding. None means we could
+    # not reach the biller, which is not the same as a mismatch.
+    bbps_confirmed: bool | None
+    bbps_contradicts: bool
+    bbps_reason: str | None
+    bbps_amount_due: float | None
+
     # --- detect_duplicate ---
     is_duplicate: bool
     duplicate_bill_id: str | None

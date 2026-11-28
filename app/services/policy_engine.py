@@ -81,6 +81,23 @@ def evaluate_policy(state: BillLifecycleState) -> PolicyResult:
     if indicators:
         reasons.append(f"Message contains scam indicators: {', '.join(indicators)}")
 
+    # 2c. The biller itself disagrees with the amount demanded.
+    #
+    # This is stronger evidence than anything else here, because it is not an
+    # inference about how the message looks -- it is the electricity board
+    # saying a different number. Blocked, not queried.
+    #
+    # Only when we actually heard back. Failing to reach Bharat BillPay tells
+    # us nothing about the bill, and must never be dressed up as suspicion.
+    if state.get("bbps_contradicts"):
+        return PolicyResult(
+            decision=PolicyDecision.BLOCK_PAYMENT,
+            reasons=[
+                state.get("bbps_reason")
+                or "The biller's records do not match the amount demanded."
+            ],
+        )
+
     # 3. Duplicate suspected -> never auto-pay, a human must confirm.
     if state.get("is_duplicate"):
         reasons.append(f"Duplicate suspected (matches bill {state.get('duplicate_bill_id')})")
