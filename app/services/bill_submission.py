@@ -47,6 +47,7 @@ async def submit_bill(
             "biller_id": str(bill.biller_id),
             "amount": str(bill.amount),
             "status": bill.status,
+            "channel": (extracted_fields or {}).get("channel", "app"),
         },
     )
 

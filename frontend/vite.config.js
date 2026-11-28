@@ -21,6 +21,7 @@ export default defineConfig({
       '/recurring': API_TARGET,
       '/profile': API_TARGET,
       '/billers': API_TARGET,
+      '/voice': API_TARGET,
     },
   },
 })

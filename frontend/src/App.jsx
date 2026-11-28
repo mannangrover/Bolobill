@@ -10,6 +10,10 @@ import AppShell from './components/AppShell';
 import PageLoader from './components/ui/PageLoader';
 
 // Route-level code splitting: each page downloads only when first visited.
+// The voice screen is the product, so it is not code-split away behind a
+// lazy boundary: it is the first and usually only thing anyone loads.
+import Voice from './pages/Voice';
+
 const Landing = lazy(() => import('./pages/Landing'));
 const Login = lazy(() => import('./pages/Login'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
@@ -24,11 +28,15 @@ function Gate() {
 
   if (loading) return <PageLoader full />;
 
+  // The voice screen signs itself in to the demo household when there is no
+  // session, so it is reachable whether or not anyone has logged in. Every
+  // other screen is the family view and still needs a real session.
   if (!user) {
     return (
       <Suspense fallback={<PageLoader full />}>
         <Routes>
-          <Route path="/" element={<Landing />} />
+          <Route path="/" element={<Voice />} />
+          <Route path="/about" element={<Landing />} />
           <Route path="/login" element={<Login />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
@@ -40,8 +48,9 @@ function Gate() {
     <AccountProvider>
       <ApprovalsProvider>
         <Routes>
+          <Route path="/" element={<Voice />} />
           <Route element={<AppShell />}>
-            <Route path="/" element={<Dashboard />} />
+            <Route path="/family" element={<Dashboard />} />
             <Route path="/pay" element={<PayBill />} />
             <Route path="/recurring" element={<Recurring />} />
             <Route path="/approvals" element={<Approvals />} />

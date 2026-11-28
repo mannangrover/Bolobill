@@ -18,6 +18,8 @@ logger = logging.getLogger("bolobill.graph")
 async def trigger_lifecycle_graph(bill: Bill) -> dict:
     graph = get_graph()
 
+    fields = bill.extracted_fields or {}
+
     initial_state: BillLifecycleState = {
         "bill_id": str(bill.id),
         "correlation_id": str(bill.correlation_id),
@@ -26,6 +28,11 @@ async def trigger_lifecycle_graph(bill: Bill) -> dict:
         "amount": float(bill.amount),
         "due_date": bill.due_date.isoformat(),
         "extracted_fields": bill.extracted_fields,
+        # Lets verify_sender find the message this bill came from. Absent for
+        # bills entered by hand or generated from a recurring template, which
+        # is exactly right -- there is no sender to verify.
+        "sms_message_id": fields.get("sms_message_id"),
+        "channel": fields.get("channel", "app"),
     }
 
     config = {"configurable": {"thread_id": str(bill.correlation_id)}}

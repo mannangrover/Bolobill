@@ -15,6 +15,7 @@ from app.api.routes.bills import router as bills_router
 from app.api.routes.lookup import router as lookup_router
 from app.api.routes.profile import router as profile_router
 from app.api.routes.recurring import router as recurring_router
+from app.api.routes.voice import router as voice_router
 from app.config import settings
 from app.db.session import AsyncSessionLocal
 from app.graph.runtime import lifespan_graph
@@ -64,6 +65,7 @@ app.include_router(lookup_router)
 app.include_router(approvals_router)
 app.include_router(recurring_router)
 app.include_router(profile_router)
+app.include_router(voice_router)
 
 # The React frontend (built with `npm run build` in frontend/, output here).
 # SPAStaticFiles falls back to index.html for unknown paths so React Router's
