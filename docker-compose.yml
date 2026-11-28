@@ -1,0 +1,49 @@
+# BoloBill — one command to run the whole thing:
+#
+#     docker compose up
+#
+# Then open http://localhost:3000 and press the microphone.
+#
+# No .env file and no API keys are required. Without GROQ_API_KEY the app
+# falls back to the browser's own speech recognition and to rule-based
+# bill decisions, and every screen still works.
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: bolobill
+      POSTGRES_PASSWORD: bolobill
+      POSTGRES_DB: bolobill
+    volumes:
+      - bolobill_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bolobill -d bolobill"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      # http://localhost:3000 -> the app
+      - "3000:8000"
+    environment:
+      DATABASE_URL: postgresql+asyncpg://bolobill:bolobill@db:5432/bolobill
+      DB_HOST: db
+      DB_PORT: "5432"
+      ENVIRONMENT: production
+      LANGGRAPH_CHECKPOINT_SCHEMA: langgraph
+      # Optional. Leave empty to run without any API key.
+      GROQ_API_KEY: "${GROQ_API_KEY:-}"
+      GROQ_MODEL: "${GROQ_MODEL:-llama-3.3-70b-versatile}"
+      GROQ_WHISPER_MODEL: "${GROQ_WHISPER_MODEL:-whisper-large-v3}"
+      SESSION_SECRET_KEY: "${SESSION_SECRET_KEY:-dev-only-insecure-secret-change-me}"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  bolobill_pgdata:

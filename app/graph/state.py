@@ -27,6 +27,19 @@ class BillLifecycleState(TypedDict, total=False):
     biller_name: str
     is_first_time_provider: bool
 
+    # --- verify_sender (BoloBill) ---
+    # Who the bill message came from, and whether that sender is the biller's
+    # registered DLT header. A bill submitted by hand has no sender and is
+    # simply exempt from this check.
+    sms_message_id: str | None
+    sender_id: str | None
+    sender_trusted: bool
+    sender_trust_level: str | None
+    sender_reason: str | None
+    # Pressure tactics found in the message text, 0.0-1.0.
+    pressure_score: float
+    scam_indicators: list[str]
+
     # --- detect_duplicate ---
     is_duplicate: bool
     duplicate_bill_id: str | None
@@ -52,6 +65,12 @@ class BillLifecycleState(TypedDict, total=False):
     approval_decision: str | None  # set when graph resumes after human input
     transaction_id: str | None
     transaction_status: str | None
+
+    # --- voice channel ---
+    # Set when the run was started by someone speaking, so downstream nodes
+    # can produce a spoken-Hindi explanation alongside the written one.
+    channel: str
+    spoken_response: str | None
 
     # --- reconcile_payment ---
     final_bill_status: str

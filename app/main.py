@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException
 from starlette.middleware.sessions import SessionMiddleware
@@ -79,6 +80,13 @@ class SPAStaticFiles(StaticFiles):
 
 FRONTEND_DIST = Path(__file__).parent / "frontend_dist"
 app.mount("/ui", SPAStaticFiles(directory=FRONTEND_DIST, html=True), name="ui")
+
+
+@app.get("/", include_in_schema=False)
+async def root() -> RedirectResponse:
+    """Opening the port lands you straight on the microphone, which is the
+    whole product. Everything else is reachable from there."""
+    return RedirectResponse(url="/ui/")
 
 
 @app.get("/health")

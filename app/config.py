@@ -7,7 +7,9 @@ class Settings(BaseSettings):
     app_name: str = "BoloBill"
     environment: str = "development"
 
-    database_url: str
+    # Default points at the Docker Compose Postgres service, so the app
+    # starts with no .env file present at all.
+    database_url: str = "postgresql+asyncpg://bolobill:bolobill@db:5432/bolobill"
     langgraph_checkpoint_schema: str = "langgraph"
 
     # LLM Gateway (Groq, OpenAI-compatible API). If groq_api_key is not set,
@@ -21,6 +23,12 @@ class Settings(BaseSettings):
     # How often the background scheduler checks for due recurring bills and
     # generates them automatically, for every user.
     recurring_check_interval_seconds: int = 3600
+
+    # Speech-to-text. When groq_api_key is set we transcribe uploaded audio
+    # with Whisper on Groq; when it is not, the browser's own
+    # SpeechRecognition does the job client-side and never calls us.
+    groq_whisper_model: str = "whisper-large-v3"
+    default_speech_language: str = "hi"
 
 
 settings = Settings()

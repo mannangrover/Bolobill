@@ -3,7 +3,7 @@
 Sets the bill's final status based on however the graph got here:
 - A successful simulated payment -> PAID
 - Policy required correction -> NEEDS_CORRECTION
-- Policy blocked the payment -> FAILED
+- Policy blocked the payment -> BLOCKED
 - Human rejected the approval -> FAILED
 - Human approved but payment somehow failed -> FAILED
 """
@@ -29,7 +29,9 @@ async def reconcile_payment(state: BillLifecycleState) -> dict:
     elif approval_decision == "REJECTED":
         final_status = BillStatus.FAILED.value
     elif policy_decision == PolicyDecision.BLOCK_PAYMENT.value:
-        final_status = BillStatus.FAILED.value
+        # Refused deliberately, not a failure. The UI shows this as a red
+        # safety warning rather than an error the user should retry.
+        final_status = BillStatus.BLOCKED.value
     else:
         final_status = BillStatus.FAILED.value
 

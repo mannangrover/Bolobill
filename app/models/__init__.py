@@ -10,6 +10,7 @@ from app.models.transaction import Transaction
 from app.models.ledger_entry import LedgerEntry
 from app.models.audit_event import AuditEvent
 from app.models.recurring_bill_template import RecurringBillTemplate
+from app.models.sms_message import SmsMessage
 
 __all__ = [
     "User",
@@ -21,4 +22,5 @@ __all__ = [
     "LedgerEntry",
     "AuditEvent",
     "RecurringBillTemplate",
+    "SmsMessage",
 ]

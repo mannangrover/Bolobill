@@ -1,8 +1,9 @@
 """Module 4 — The LangGraph lifecycle graph.
 
-Wires all 10 nodes into the single graph described in the spec:
+Wires all 12 nodes into the single graph described in the spec:
 
-  validate_extraction -> load_context -> detect_duplicate -> detect_anomaly
+  validate_extraction -> load_context -> verify_sender -> detect_duplicate
+    -> detect_anomaly
     -> llm_action_proposal -> evaluate_policy -> route_decision
       -> [create_approval_task | simulate_payment | reconcile_payment]
         -> (create_approval_task may pause here for a human, then resume into
@@ -22,6 +23,7 @@ from app.graph.nodes.llm_proposal import llm_action_proposal
 from app.graph.nodes.payment import simulate_payment
 from app.graph.nodes.policy import evaluate_policy
 from app.graph.nodes.reconcile import reconcile_payment
+from app.graph.nodes.sender import verify_sender
 from app.graph.nodes.validation import validate_extraction
 from app.graph.state import BillLifecycleState
 
@@ -54,6 +56,7 @@ def build_graph(checkpointer) -> "CompiledStateGraph":
 
     graph.add_node("validate_extraction", validate_extraction)
     graph.add_node("load_context", load_context)
+    graph.add_node("verify_sender", verify_sender)
     graph.add_node("detect_duplicate", detect_duplicate)
     graph.add_node("detect_anomaly", detect_anomaly)
     graph.add_node("llm_action_proposal", llm_action_proposal)
@@ -66,7 +69,8 @@ def build_graph(checkpointer) -> "CompiledStateGraph":
 
     graph.set_entry_point("validate_extraction")
     graph.add_edge("validate_extraction", "load_context")
-    graph.add_edge("load_context", "detect_duplicate")
+    graph.add_edge("load_context", "verify_sender")
+    graph.add_edge("verify_sender", "detect_duplicate")
     graph.add_edge("detect_duplicate", "detect_anomaly")
     graph.add_edge("detect_anomaly", "llm_action_proposal")
     graph.add_edge("llm_action_proposal", "evaluate_policy")

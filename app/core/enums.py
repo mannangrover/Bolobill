@@ -13,6 +13,9 @@ class BillStatus(str, enum.Enum):
     FAILED = "FAILED"
     DUPLICATE = "DUPLICATE"
     IGNORED = "IGNORED"
+    # Refused on safety grounds (impersonated sender, coercive message).
+    # Distinct from FAILED: nothing went wrong, we declined on purpose.
+    BLOCKED = "BLOCKED"
 
 
 class ApprovalStatus(str, enum.Enum):
@@ -70,3 +73,27 @@ class PolicyDecision(str, enum.Enum):
     REQUIRE_APPROVAL = "REQUIRE_APPROVAL"
     BLOCK_PAYMENT = "BLOCK_PAYMENT"
     REQUIRE_CORRECTION = "REQUIRE_CORRECTION"
+
+
+class SmsStatus(str, enum.Enum):
+    """Where a received bill message is in its life."""
+
+    NEW = "NEW"                  # arrived, not yet acted on
+    PARSED = "PARSED"            # biller/amount/due date extracted
+    LINKED = "LINKED"            # became a Bill that went through the graph
+    BLOCKED = "BLOCKED"          # sender not trusted — flagged as a likely scam
+    DUPLICATE = "DUPLICATE"      # repeats a message already handled
+    IGNORED = "IGNORED"          # user dismissed it
+
+
+class SenderTrust(str, enum.Enum):
+    """Result of checking who actually sent a bill message."""
+
+    # DLT header registered to this exact biller, e.g. VM-MSEDCL for MSEDCL.
+    REGISTERED_BILLER = "REGISTERED_BILLER"
+    # Header is DLT-shaped but we do not know it.
+    UNKNOWN_HEADER = "UNKNOWN_HEADER"
+    # A plain mobile number. Billers never send bills from these.
+    PERSONAL_NUMBER = "PERSONAL_NUMBER"
+    # Looks engineered to impersonate a biller (lookalike header).
+    LOOKALIKE = "LOOKALIKE"
