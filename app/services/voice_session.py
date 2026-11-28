@@ -122,12 +122,37 @@ async def _last_paid_for_biller(db: AsyncSession, account: Account, biller: Bill
 async def _message_for_biller(
     db: AsyncSession, user: User, biller_name: str
 ) -> SmsMessage | None:
-    """The newest unhandled message about this biller."""
-    for message in reversed(await pending_messages(db, user)):
+    """The message to act on when the user names a biller.
+
+    Newest-first is the obvious rule and it is wrong here. A scam text
+    impersonating the electricity board arrives *after* the real bill, so
+    "newest" would hand back the fake -- and "bijli ka bill kitna hai" would
+    read out the fraudster's amount as though it were the user's bill.
+
+    So verified messages win over unverified ones, and only within that do we
+    prefer the newest. An impersonation is never returned at all: there is a
+    separate path for telling the user about those.
+    """
+    from app.services.sender_trust import verify_sender
+
+    candidates = []
+    for message in await pending_messages(db, user):
         parsed = parse_sms(message.body)
-        if parsed.biller_name == biller_name:
-            return message
-    return None
+        if parsed.biller_name != biller_name:
+            continue
+
+        verdict = verify_sender(message.sender_id, parsed.biller_name)
+        if verdict.is_impersonation or parsed.pressure_score >= 0.75:
+            continue
+
+        candidates.append((verdict.trusted, message.received_at, message))
+
+    if not candidates:
+        return None
+
+    # Trusted first, then most recent.
+    candidates.sort(key=lambda item: (item[0], item[1]), reverse=True)
+    return candidates[0][2]
 
 
 def _message_card(message: SmsMessage, parsed) -> dict:
@@ -155,16 +180,40 @@ async def greet(db: AsyncSession, user: User) -> VoiceReply:
     what the user came for."""
     messages = await pending_messages(db, user)
 
+    from app.services.sender_trust import verify_sender
+
     cards = []
     first_bill = None
-    genuine_count = 0
+    # Keyed by biller, so a bill the provider re-sent is still one bill. The
+    # user is told how many bills they have, not how many texts arrived.
+    counted_billers: set[str] = set()
+    blocked_count = 0
 
     for message in messages:
         parsed = parse_sms(message.body)
-        cards.append(_message_card(message, parsed))
-        if not parsed.is_bill_like:
+        verdict = verify_sender(message.sender_id, parsed.biller_name)
+
+        card = _message_card(message, parsed)
+        card["sender_trusted"] = verdict.trusted
+        card["trust_reason"] = verdict.reason
+        card["trust_level"] = verdict.trust.value
+        card["is_impersonation"] = verdict.is_impersonation
+        cards.append(card)
+
+        # A scam message is not one of your bills. Counting it here would
+        # have the app announce "you have five bills" in the same breath as
+        # the screen saying one was blocked -- and would quietly lend the
+        # fake the same standing as the real ones.
+        if verdict.is_impersonation or parsed.pressure_score >= 0.75:
+            blocked_count += 1
             continue
-        genuine_count += 1
+
+        if not parsed.is_bill_like or not parsed.biller_name:
+            continue
+        if parsed.biller_name in counted_billers:
+            continue
+        counted_billers.add(parsed.biller_name)
+
         if first_bill is None and parsed.biller_name:
             hi, roman, en = biller_words(parsed.biller_name)
             first_bill = {
@@ -180,9 +229,15 @@ async def greet(db: AsyncSession, user: User) -> VoiceReply:
                 ),
             }
 
+    genuine_count = len(counted_billers)
+
     return VoiceReply(
         utterance=speech.greeting(genuine_count, first_bill),
-        data={"inbox": cards, "pending_count": genuine_count},
+        data={
+            "inbox": cards,
+            "pending_count": genuine_count,
+            "blocked_count": blocked_count,
+        },
         intent="GREETING",
     )
 
@@ -253,12 +308,20 @@ async def _handle_read_bill(
 async def _handle_list_pending(
     db: AsyncSession, user: User, intent: VoiceIntent
 ) -> VoiceReply:
+    from app.services.sender_trust import verify_sender
+
     messages = await pending_messages(db, user)
     bills = []
     for message in messages:
         parsed = parse_sms(message.body)
-        if parsed.is_bill_like and parsed.biller_name:
-            bills.append((parsed.biller_name, parsed.amount))
+        if not (parsed.is_bill_like and parsed.biller_name):
+            continue
+        # Same rule as the greeting: a scam text is not one of your bills,
+        # so it is never read out as one.
+        verdict = verify_sender(message.sender_id, parsed.biller_name)
+        if verdict.is_impersonation or parsed.pressure_score >= 0.75:
+            continue
+        bills.append((parsed.biller_name, parsed.amount))
 
     if not bills:
         return VoiceReply(
@@ -349,7 +412,22 @@ async def _handle_verify(db: AsyncSession, user: User, intent: VoiceIntent) -> V
 
     from app.services.sender_trust import verify_sender
 
-    newest = max(messages, key=lambda m: m.received_at)
+    # Which message does "is this real?" mean?
+    #
+    # Newest is the obvious answer and the wrong one. Someone asks this
+    # because a message frightened them, and the frightening one is rarely
+    # the one that happened to arrive last. If anything in the inbox is an
+    # impersonation, that is what they are asking about -- so answer that,
+    # and only fall back to the newest when nothing is suspect.
+    suspect = None
+    for message in messages:
+        parsed_candidate = parse_sms(message.body)
+        verdict_candidate = verify_sender(message.sender_id, parsed_candidate.biller_name)
+        if verdict_candidate.is_impersonation or parsed_candidate.pressure_score >= 0.75:
+            if suspect is None or message.received_at > suspect.received_at:
+                suspect = message
+
+    newest = suspect or max(messages, key=lambda m: m.received_at)
     parsed = parse_sms(newest.body)
     verdict = verify_sender(newest.sender_id, parsed.biller_name)
 

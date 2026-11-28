@@ -22,7 +22,14 @@ if config.config_file_name is not None:
 
 # Override the URL from alembic.ini with the one from our app settings,
 # so connection info lives in one place (.env) instead of two.
-config.set_main_option("sqlalchemy.url", settings.database_url)
+#
+# The doubled percent signs are not optional. Alembic stores this in a
+# configparser, which treats "%" as interpolation syntax -- so a database
+# password containing a percent-encoded character (say "@" as "%40", which
+# any URL-safe password will have) makes `alembic upgrade` die with
+# "invalid interpolation syntax" before it opens a single connection.
+# Escaping here keeps the URL literal.
+config.set_main_option("sqlalchemy.url", settings.database_url.replace("%", "%%"))
 
 # add your model's MetaData object here
 # for 'autogenerate' support

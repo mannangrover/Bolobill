@@ -260,11 +260,23 @@ async def voice_pay(
         },
     )
 
+    # Work out the outcome BEFORE recording what happened to the message.
+    #
+    # Marking it LINKED up front and correcting to BLOCKED afterwards meant
+    # the correction landed after the commit and was silently dropped -- so a
+    # blocked scam sat in the inbox labelled "Bhar diya", telling the user we
+    # had paid the very thing we refused to pay.
+    outcome = _spoken_outcome(submission, parsed, current_user, message)
+
     message.bill_id = uuid.UUID(str(submission.bill.id))
-    message.status = SmsStatus.LINKED.value
+    message.status = (
+        SmsStatus.BLOCKED.value
+        if outcome["action"] == "blocked"
+        else SmsStatus.LINKED.value
+    )
     await db.commit()
 
-    return _spoken_outcome(submission, parsed, current_user, message)
+    return outcome
 
 
 def _spoken_outcome(submission, parsed, user: User, message: SmsMessage) -> dict:
@@ -292,7 +304,6 @@ def _spoken_outcome(submission, parsed, user: User, message: SmsMessage) -> dict
             utterance = speech.scam_warning(reason_text)
         else:
             utterance = speech.scam_warning(reason_text)
-        message.status = SmsStatus.BLOCKED.value
         return {**base, "action": "blocked", "say": utterance.to_dict()}
 
     # Paused for a human. Say which of the checks stopped it, in one sentence,
