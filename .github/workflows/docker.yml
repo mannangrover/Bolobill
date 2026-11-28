@@ -1,0 +1,177 @@
+name: docker compose up
+
+# Proves the one thing that decides whether this submission can be judged:
+# a clean clone, with no .env and no API keys, must come up on port 3000 and
+# serve the app. The runner has never seen this code, which is the point --
+# it is the same position a reviewer is in.
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  compose:
+    name: Clean clone boots on port 3000
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Confirm no .env and no secrets are committed
+        run: |
+          # The app must work without these. If one is in the repo, the build
+          # might only be passing because of it -- and a committed key is a
+          # disclosure, not a convenience.
+          if [ -f .env ]; then
+            echo "::error::.env is committed. The app must start without it."
+            exit 1
+          fi
+          if [ ! -f .env.example ]; then
+            echo "::error::.env.example is required so reviewers can see every variable."
+            exit 1
+          fi
+          # Catch obvious live keys. Groq keys start gsk_, OpenAI sk-.
+          if git grep -nIE '(gsk_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9]{20,})' -- . ':!*.lock' ':!package-lock.json'; then
+            echo "::error::A live-looking API key is committed."
+            exit 1
+          fi
+          echo "No .env, .env.example present, no key-shaped strings."
+
+      - name: Build and start the stack
+        run: |
+          # No .env file is created anywhere in this job, on purpose.
+          docker compose up -d --build --wait --wait-timeout 300
+
+      - name: Show what came up
+        run: docker compose ps
+
+      - name: Wait for the app to answer
+        run: |
+          # --wait only tells us the containers are healthy, not that the app
+          # finished migrating and seeding. Poll the real endpoint.
+          for attempt in $(seq 1 60); do
+            if curl -fsS http://localhost:3000/health > /dev/null 2>&1; then
+              echo "App answered after ${attempt}s"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::App never answered on port 3000"
+          docker compose logs --no-color app
+          exit 1
+
+      - name: Port 3000 serves the app, not a default page
+        run: |
+          # The rules call this out explicitly: the exposed port must show
+          # the product, not nginx's welcome screen or a bare API.
+          body=$(curl -fsSL http://localhost:3000/)
+          echo "$body" | head -40
+
+          if ! echo "$body" | grep -qi "BoloBill"; then
+            echo "::error::Port 3000 did not serve the app's own page."
+            exit 1
+          fi
+          echo "Root serves the app."
+
+      - name: The voice API works with no API key
+        run: |
+          status=$(curl -fsS http://localhost:3000/voice/status)
+          echo "$status"
+
+          # With no GROQ_API_KEY the app must report the browser engine and
+          # still be fully usable -- not an error, just the other tier.
+          echo "$status" | grep -q '"engine":"browser"' \
+            || { echo "::error::Expected the browser speech engine with no key."; exit 1; }
+
+          # Demo login must work, or a reviewer lands on a login wall.
+          curl -fsS -X POST -c /tmp/jar http://localhost:3000/voice/demo-login \
+            | tee /tmp/login.json
+          grep -q '"email"' /tmp/login.json \
+            || { echo "::error::Demo login failed; the seed probably did not run."; exit 1; }
+
+      - name: The seeded household is really there
+        run: |
+          session=$(curl -fsS -b /tmp/jar http://localhost:3000/voice/session)
+          echo "$session" | head -c 2000; echo
+
+          echo "$session" | grep -q '"pending_count"' \
+            || { echo "::error::No greeting payload."; exit 1; }
+
+          inbox=$(curl -fsS -b /tmp/jar http://localhost:3000/voice/inbox)
+          count=$(echo "$inbox" | grep -o '"sender_id"' | wc -l)
+          echo "Inbox messages: $count"
+          [ "$count" -ge 5 ] \
+            || { echo "::error::Expected 5 seeded messages, found $count."; exit 1; }
+
+          # The scam message must already be marked as impersonation before
+          # anyone touches it.
+          echo "$inbox" | grep -q '"is_impersonation":true' \
+            || { echo "::error::The scam message was not flagged."; exit 1; }
+          echo "Scam message flagged on arrival."
+
+      - name: A spoken turn produces a spoken answer
+        run: |
+          reply=$(curl -fsS -b /tmp/jar -X POST http://localhost:3000/voice/turn \
+            -H 'Content-Type: application/json' \
+            -d '{"transcript":"bijli ka bill kitna hai","source":"test","confidence":1}')
+          echo "$reply"
+
+          echo "$reply" | grep -q '"intent":"READ_BILL"' \
+            || { echo "::error::Did not understand the scripted utterance."; exit 1; }
+          echo "$reply" | grep -q '"spoken"' \
+            || { echo "::error::No spoken reply produced."; exit 1; }
+
+      - name: Container logs
+        if: always()
+        run: docker compose logs --no-color --tail 200
+
+      - name: Tear down
+        if: always()
+        run: docker compose down -v
+
+  tests:
+    name: Safety tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install
+        run: |
+          pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: Run the tests
+        # No database and no network: these cover the paths where a wrong
+        # answer costs a user money.
+        run: pytest -q
+
+  frontend:
+    name: Frontend build and lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - run: npm ci
+        working-directory: frontend
+
+      - run: npm run lint
+        working-directory: frontend
+
+      - run: npm run build
+        working-directory: frontend
