@@ -1,157 +1,252 @@
-"""One-off script to create a test user, accounts, and billers so we have a
-realistic demo to log into. Run with:  venv\\Scripts\\python.exe scripts\\seed.py
+"""Create the demo household the prototype opens on.
 
-Safe to re-run: it checks for existing rows by email/name before inserting.
-If an older run already created rows under the old "Demo ..." names, this
-script renames them to the friendly names below instead of duplicating them.
+Run automatically by the Docker entrypoint; safe to re-run, because every
+insert checks for an existing row first.
 
-Demo login: demo@bolobill.local / demo123
+The household is deliberately ordinary: one retired woman in Nashik, four
+bills a month, a son in another city, and about 8,500 rupees in the account.
+The numbers matter. The electricity history averages roughly 1,175, so the
+genuine 1,240 bill sits comfortably inside normal and pays itself, while the
+4,999 demanded by the scam message is both over 1.5x that average and sent
+from a mobile number. One seeded inbox exercises every branch of the policy
+engine: pay, duplicate, anomaly, and outright block.
+
+Demo login: demo@bolobill.app / demo123
 """
 
 import asyncio
+import sys
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
 
-from sqlalchemy import select
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from sqlalchemy.orm import selectinload
+from sqlalchemy import select  # noqa: E402
 
-from app.core.security import hash_password
-from app.db.session import AsyncSessionLocal
-from app.models import Account, Biller, User
+from app.core.enums import BillStatus, SmsStatus  # noqa: E402
+from app.core.security import hash_password  # noqa: E402
+from app.db.session import AsyncSessionLocal  # noqa: E402
+from app.models import Account, Bill, Biller, SmsMessage, User  # noqa: E402
 
-DEMO_EMAIL = "demo@bolobill.local"
+DEMO_EMAIL = "demo@bolobill.app"
 DEMO_PASSWORD = "demo123"
+DEMO_NAME = "Kamla Devi"
+
+OPENING_BALANCE = 8500.00
+
+MONTH_NAMES = [
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December",
+]
+
+BILLERS = [
+    ("MSEDCL Electricity", "ELECTRICITY", "Consumer No. 5012-3344-77"),
+    ("Jio Mobile", "MOBILE", "Mobile 98450-11223"),
+    ("Mahanagar Gas", "GAS", "PNG No. 2205-5890-13"),
+    ("BMC Water Supply", "WATER", "Consumer No. 4410-8822-05"),
+]
+
+# Three months of settled bills per biller, oldest first. These are what the
+# anomaly check averages against, and what "last month ka bill kitna tha?"
+# reads back to the user.
+HISTORY = {
+    "MSEDCL Electricity": [1180.00, 1240.00, 1105.00],
+    "Jio Mobile": [349.00, 349.00, 349.00],
+    "Mahanagar Gas": [598.00, 612.00, 575.00],
+    "BMC Water Supply": [240.00, 255.00, 240.00],
+}
 
 
-async def _get_or_rename_account(session, user, old_name: str, new_name: str, **defaults) -> Account:
-    account = await session.scalar(
-        select(Account).where(Account.user_id == user.id, Account.name == new_name)
-    )
-    if account is not None:
-        print(f"Account already exists: {account.id} ({new_name})")
-        return account
+def _format_due(value: date) -> str:
+    """'5 December'. Written out rather than using strftime('%-d'), which is
+    not portable to Windows."""
+    return f"{value.day} {MONTH_NAMES[value.month - 1]}"
 
-    account = await session.scalar(
-        select(Account).where(Account.user_id == user.id, Account.name == old_name)
-    )
-    if account is not None:
-        account.name = new_name
+
+def _next_month_day(day: int, today: date) -> date:
+    """The given day of next month, so due dates never go stale however long
+    after the hackathon someone runs this."""
+    year, month = (today.year + 1, 1) if today.month == 12 else (today.year, today.month + 1)
+    return date(year, month, day)
+
+
+def _months_back(n: int, today: date) -> date:
+    month = today.month - n
+    year = today.year
+    while month <= 0:
+        month += 12
+        year -= 1
+    return date(year, month, min(today.day, 28))
+
+
+async def _get_or_create_biller(session, name, category, reference) -> Biller:
+    biller = await session.scalar(select(Biller).where(Biller.name == name))
+    if biller is None:
+        biller = Biller(name=name, category=category, provider_reference=reference)
+        session.add(biller)
         await session.flush()
-        print(f"Renamed account {account.id}: {old_name!r} -> {new_name!r}")
-        return account
-
-    account = Account(user=user, name=new_name, **defaults)
-    session.add(account)
-    await session.flush()
-    print(f"Created account: {account.id} ({new_name})")
-    return account
-
-
-async def _get_or_rename_biller(
-    session, old_name: str, new_name: str, category: str, provider_reference: str | None = None
-) -> Biller:
-    biller = await session.scalar(select(Biller).where(Biller.name == new_name))
-    if biller is not None:
-        print(f"Biller already exists: {biller.id} ({new_name})")
-        if provider_reference and biller.provider_reference != provider_reference:
-            biller.provider_reference = provider_reference
-            await session.flush()
-        return biller
-
-    biller = await session.scalar(select(Biller).where(Biller.name == old_name))
-    if biller is not None:
-        biller.name = new_name
-        if provider_reference:
-            biller.provider_reference = provider_reference
-        await session.flush()
-        print(f"Renamed biller {biller.id}: {old_name!r} -> {new_name!r}")
-        return biller
-
-    biller = Biller(name=new_name, category=category, provider_reference=provider_reference)
-    session.add(biller)
-    await session.flush()
-    print(f"Created biller: {biller.id} ({new_name})")
+        print(f"  biller: {name}")
     return biller
 
 
+def _inbox(today: date) -> list[dict]:
+    """The five messages sitting in the demo inbox.
+
+    Four are real: three genuine bills, plus one the biller simply re-sent.
+    The fifth is modelled on the electricity-disconnection scam that took
+    about a crore of rupees from 80 consumers in Mumbai, most of them elderly.
+    """
+    now = datetime.now(timezone.utc)
+    electricity_due = _format_due(_next_month_day(5, today))
+    mobile_due = _format_due(_next_month_day(8, today))
+    gas_due = _format_due(_next_month_day(12, today))
+
+    jio_body = (
+        f"Jio: Your mobile bill of Rs 349 for 9845011223 is ready. "
+        f"Due {mobile_due}. View details on MyJio."
+    )
+
+    return [
+        {
+            "sender_id": "VM-MSEDCL",
+            "received_at": now - timedelta(days=2),
+            "body": (
+                f"MSEDCL: Your electricity bill for this month is Rs. 1240.00. "
+                f"Due date {electricity_due}. Consumer No 5012334477. "
+                f"Units consumed 212. Pay via Bharat BillPay or any "
+                f"authorised channel."
+            ),
+            "status": SmsStatus.NEW.value,
+        },
+        {
+            "sender_id": "JD-JIOINF",
+            "received_at": now - timedelta(days=1, hours=6),
+            "body": jio_body,
+            "status": SmsStatus.NEW.value,
+        },
+        {
+            "sender_id": "VK-MGLBIL",
+            "received_at": now - timedelta(days=1),
+            "body": (
+                f"Mahanagar Gas: PNG bill Rs 612 for consumer 2205589013. "
+                f"Last date {gas_due}. Pay through Bharat BillPay."
+            ),
+            "status": SmsStatus.NEW.value,
+        },
+        {
+            # The scam. Personal number, a threat, a deadline, and a link that
+            # does the actual stealing. Blocked before it is ever offered.
+            "sender_id": "+91 98XXXXXX21",
+            "received_at": now - timedelta(hours=4),
+            "body": (
+                "Dear Consumer, your electricity will be disconnected tonight "
+                "at 9:30 pm as your previous bill was not updated. Pay Rs 4999 "
+                "immediately at http://msedcl-billdesk.xyz/pay to avoid "
+                "disconnection. -Electricity Officer"
+            ),
+            "status": SmsStatus.NEW.value,
+        },
+        {
+            # The biller genuinely re-sent this one. Not fraud, but paying it
+            # twice costs just as much, so the duplicate check has to catch it.
+            "sender_id": "JD-JIOINF",
+            "received_at": now - timedelta(hours=2),
+            "body": jio_body,
+            "status": SmsStatus.NEW.value,
+        },
+    ]
+
+
 async def seed() -> None:
+    today = date.today()
+
     async with AsyncSessionLocal() as session:
+        # --- The account holder ------------------------------------------
         user = await session.scalar(select(User).where(User.email == DEMO_EMAIL))
         if user is None:
-            user = User(name="Demo User", email=DEMO_EMAIL, password_hash=hash_password(DEMO_PASSWORD))
+            user = User(
+                name=DEMO_NAME,
+                email=DEMO_EMAIL,
+                password_hash=hash_password(DEMO_PASSWORD),
+                phone="+91 98220 45511",
+                address="Panchavati, Nashik, Maharashtra",
+                trusted_contact_name="Rahul",
+                trusted_contact_phone="+91 98200 11234",
+                preferred_language="hi",
+            )
             session.add(user)
             await session.flush()
-            print(f"Created user: {user.id}")
+            print(f"user: {DEMO_NAME} <{DEMO_EMAIL}>")
         else:
-            if not user.password_hash:
-                user.password_hash = hash_password(DEMO_PASSWORD)
-                await session.flush()
-            print(f"User already exists: {user.id}")
+            print(f"user already exists: {DEMO_EMAIL}")
+            if not user.trusted_contact_name:
+                user.trusted_contact_name = "Rahul"
+                user.trusted_contact_phone = "+91 98200 11234"
 
-        account = await _get_or_rename_account(
-            session, user, "Demo Savings Account", "My Account",
-            account_type="SAVINGS", balance=50000, currency="INR",
+        account = await session.scalar(select(Account).where(Account.user_id == user.id))
+        if account is None:
+            account = Account(
+                user=user,
+                name="Savings Account",
+                account_type="SAVINGS",
+                balance=OPENING_BALANCE,
+                currency="INR",
+                bank_name="Bank of Maharashtra",
+                bank_account_number="XXXXXXXX4471",
+            )
+            session.add(account)
+            await session.flush()
+            print(f"account: Rs {OPENING_BALANCE:,.2f}")
+
+        # --- Billers and their payment history ---------------------------
+        billers: dict[str, Biller] = {}
+        for name, category, reference in BILLERS:
+            biller = await _get_or_create_biller(session, name, category, reference)
+            billers[name] = biller
+
+        await session.refresh(user, ["billers"])
+        for biller in billers.values():
+            if biller not in user.billers:
+                user.billers.append(biller)
+
+        existing_history = await session.scalar(
+            select(Bill.id).where(Bill.account_id == account.id).limit(1)
         )
+        if existing_history is None:
+            for name, amounts in HISTORY.items():
+                biller = billers[name]
+                for months_ago, amount in zip((3, 2, 1), amounts):
+                    session.add(
+                        Bill(
+                            account_id=account.id,
+                            biller_id=biller.id,
+                            amount=amount,
+                            due_date=_months_back(months_ago, today),
+                            status=BillStatus.PAID.value,
+                            extracted_fields={
+                                "source": "seed_history",
+                                "biller_name": name,
+                            },
+                        )
+                    )
+            print("history: 3 settled months for each of 4 billers")
+        else:
+            print("history already present")
 
-        biller = await _get_or_rename_biller(
-            session, "Electricity", "Tata Power", "ELECTRICITY", provider_reference="Acc No. 5012-3344-77"
+        # --- The inbox ---------------------------------------------------
+        existing_sms = await session.scalar(
+            select(SmsMessage.id).where(SmsMessage.user_id == user.id).limit(1)
         )
-
-        extra_billers = [
-            ("Internet Provider", "Airtel Broadband", "INTERNET", "Acc No. 8821-4490-12"),
-            ("Water Board", "BWSSB Water Supply", "WATER", "Acc No. 2205-5890-13"),
-            ("Landlord (Rent)", "Whitefield Apartment Rent", "RENT", "Acc No. 4510-2024-09"),
-        ]
-        for old_name, new_name, category, provider_reference in extra_billers:
-            await _get_or_rename_biller(session, old_name, new_name, category, provider_reference)
-
-        # A wider catalog of billers so the profile page has real choices
-        # (mobile recharge, etc.). Each has its own distinct account number
-        # (provider_reference) so they're clearly different accounts.
-        catalog_billers = [
-            ("Airtel Mobile", "MOBILE", "Acc No. 9845-0112-23"),
-            ("Jio Mobile", "MOBILE", "Acc No. 9008-0334-45"),
-        ]
-        for name, category, provider_reference in catalog_billers:
-            existing = await session.scalar(select(Biller).where(Biller.name == name))
-            if existing is None:
-                session.add(Biller(name=name, category=category, provider_reference=provider_reference))
-                print(f"Created biller: {name}")
-            elif existing.provider_reference != provider_reference:
-                existing.provider_reference = provider_reference
-
-        # Remove billers that are no longer part of the demo catalog.
-        retired_billers = ["Netflix", "Spotify", "Indane Gas", "LIC Insurance"]
-        for name in retired_billers:
-            existing = await session.scalar(select(Biller).where(Biller.name == name))
-            if existing is not None:
-                await session.delete(existing)
-                print(f"Removed biller: {name}")
-
-        await session.flush()
-
-        # Give the demo user a phone/address and a couple of default billers
-        # so the profile page isn't empty on first login.
-        if not user.phone:
-            user.phone = "+91 98765 43210"
-        if not user.address:
-            user.address = "Flat 304, Whitefield Apartments, Bengaluru, KA 560066"
-
-        user = await session.scalar(
-            select(User).where(User.id == user.id).options(selectinload(User.billers))
-        )
-        airtel_broadband = await session.scalar(select(Biller).where(Biller.name == "Airtel Broadband"))
-        for default_biller in (biller, airtel_broadband):
-            if default_biller is not None and default_biller not in user.billers:
-                user.billers.append(default_biller)
+        if existing_sms is None:
+            for message in _inbox(today):
+                session.add(SmsMessage(user_id=user.id, **message))
+            print("inbox: 5 messages (3 bills, 1 duplicate, 1 scam)")
+        else:
+            print("inbox already present")
 
         await session.commit()
-
-        print("\n--- Demo login ---")
-        print(f"email:    {DEMO_EMAIL}")
-        print(f"password: {DEMO_PASSWORD}")
-        print("\n--- Use these IDs to test POST /bills ---")
-        print(f"account_id (My Account): {account.id}")
-        print(f"biller_id (Tata Power): {biller.id}")
+        print("")
+        print(f"seed complete. Log in with {DEMO_EMAIL} / {DEMO_PASSWORD}")
 
 
 if __name__ == "__main__":

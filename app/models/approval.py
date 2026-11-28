@@ -29,6 +29,14 @@ class Approval(Base, TimestampedUUIDMixin):
     requested_action: Mapped[str] = mapped_column(Text, nullable=False)
     decision_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
 
+    # ACCOUNT_HOLDER or TRUSTED_CONTACT. Recorded so the audit trail can
+    # always answer "who was actually asked, and who actually decided".
+    approver_kind: Mapped[str] = mapped_column(
+        String(30), nullable=False, default="ACCOUNT_HOLDER"
+    )
+    # Name/number the request was sent to, when it went to a family member.
+    notified_contact: Mapped[str | None] = mapped_column(String(160), nullable=True)
+
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 

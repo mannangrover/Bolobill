@@ -24,6 +24,13 @@ class User(Base, TimestampedUUIDMixin):
     phone: Mapped[str | None] = mapped_column(String(30), nullable=True)
     address: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
+    # The family member this user trusts to decide on flagged payments.
+    # Optional: an independent user approves their own bills, and nothing
+    # about the product requires naming someone.
+    trusted_contact_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    trusted_contact_phone: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    preferred_language: Mapped[str] = mapped_column(String(10), nullable=False, default="hi")
+
     accounts: Mapped[list["Account"]] = relationship(back_populates="user")
     approvals: Mapped[list["Approval"]] = relationship(back_populates="decided_by_user")
     billers: Mapped[list["Biller"]] = relationship(secondary=user_billers, back_populates="users")
