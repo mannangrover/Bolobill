@@ -1,0 +1,25 @@
+# Secrets — never commit
+.env
+.env.local
+*.pem
+*.key
+
+# Python
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Node / build output
+frontend/node_modules/
+app/frontend_dist/
+frontend/dist/
+
+# Logs
+*.log
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
