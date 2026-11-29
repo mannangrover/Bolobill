@@ -1,4 +1,6 @@
 @import "tailwindcss";
+@import "./styles/voice.css";
+@import "./styles/site.css";
 
 @custom-variant dark (&:is(.dark *));
 

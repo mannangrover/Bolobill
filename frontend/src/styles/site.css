@@ -1,0 +1,467 @@
+/* ──────────────────────────────────────────────────────────────
+   BoloBill — the website.
+
+   Same material as the app: bottle green, marigold, white, Mukta. The
+   landing page should feel like the front of the same building, not a
+   marketing site bolted onto a different product.
+
+   Everything is fluid. Our visitors arrive on a ₹7,000 Android phone far
+   more often than on a laptop, so the phone layout is the real one and the
+   desktop is the variant — widths use clamp() rather than breakpoint jumps,
+   and nothing relies on hover to be discoverable.
+   ────────────────────────────────────────────────────────────── */
+
+.site {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font);
+  overflow-x: hidden;
+}
+
+.site-wrap {
+  width: 100%;
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 0 22px;
+}
+
+.site-narrow {
+  max-width: 680px;
+}
+
+/* ── Header ──────────────────────────────────────────────────── */
+
+.site-head {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: var(--forest);
+  color: #fff;
+}
+
+.site-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 13px 0;
+}
+
+.site-logo {
+  font-size: 23px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: #fff;
+  text-decoration: none;
+}
+
+.site-logo span { color: var(--marigold-bright); }
+
+.site-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 48px;
+  padding: 0 20px;
+  border-radius: 999px;
+  background: var(--marigold);
+  color: #fff;
+  font-size: 18px;
+  font-weight: 700;
+  text-decoration: none;
+  border: none;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.site-cta:hover { background: var(--marigold-hover); }
+
+.site-cta--big {
+  min-height: 68px;
+  padding: 0 34px;
+  font-size: 23px;
+  box-shadow: 0 5px 0 var(--marigold-hover);
+}
+
+.site-cta--big:active {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 var(--marigold-hover);
+}
+
+/* ── Hero ────────────────────────────────────────────────────── */
+
+.site-hero {
+  background: var(--forest);
+  color: #fff;
+  padding: clamp(44px, 9vw, 92px) 0 clamp(54px, 10vw, 104px);
+}
+
+.site-hero-grid {
+  display: grid;
+  gap: clamp(38px, 6vw, 64px);
+  align-items: center;
+}
+
+@media (min-width: 900px) {
+  .site-hero-grid { grid-template-columns: 1.05fr 0.95fr; }
+}
+
+.site-h1 {
+  font-size: clamp(42px, 9vw, 74px);
+  font-weight: 800;
+  line-height: 1.04;
+  letter-spacing: -0.025em;
+  margin: 0;
+  text-wrap: balance;
+}
+
+.site-h1 em {
+  font-style: normal;
+  color: var(--marigold-bright);
+}
+
+.site-lede {
+  font-size: clamp(19px, 2.4vw, 23px);
+  line-height: 1.5;
+  color: #c3d8cd;
+  margin: 22px 0 0;
+  max-width: 46ch;
+}
+
+.site-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+  margin-top: 32px;
+}
+
+.site-hero-note {
+  font-size: 17px;
+  color: #9fbdae;
+  margin: 16px 0 0;
+}
+
+/* The hero's right side: the app answering, at poster scale. Not a
+   screenshot — the actual thing it says, typeset large. */
+.site-demo {
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: 20px;
+  padding: clamp(22px, 4vw, 30px);
+  box-shadow: 0 10px 0 rgba(0, 0, 0, 0.18);
+}
+
+.site-demo-q {
+  display: flex;
+  gap: 10px;
+  font-size: clamp(19px, 2.3vw, 22px);
+  color: var(--ink-soft);
+  margin: 0 0 18px;
+}
+
+.site-demo-q b {
+  color: var(--marigold);
+  font-weight: 700;
+}
+
+.site-demo-a {
+  font-size: clamp(23px, 3.1vw, 29px);
+  font-weight: 600;
+  line-height: 1.34;
+  margin: 0;
+}
+
+.site-demo-amount {
+  display: inline-block;
+  margin-top: 16px;
+  padding: 8px 16px 4px;
+  border: 3px solid var(--ink);
+  border-radius: 6px;
+  font-size: clamp(36px, 5.4vw, 48px);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+}
+
+.site-demo-foot {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 20px 0 0;
+  padding-top: 16px;
+  border-top: 2px solid var(--rule);
+  font-size: 16px;
+  color: var(--verified);
+  font-weight: 600;
+}
+
+/* ── Sections ────────────────────────────────────────────────── */
+
+.site-section {
+  padding: clamp(52px, 8vw, 92px) 0;
+}
+
+.site-section--tint { background: var(--paper-2); }
+
+.site-h2 {
+  font-size: clamp(30px, 4.6vw, 44px);
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  margin: 0 0 14px;
+  text-wrap: balance;
+}
+
+.site-sub {
+  font-size: clamp(18px, 2.2vw, 21px);
+  line-height: 1.55;
+  color: var(--ink-soft);
+  margin: 0;
+  max-width: 62ch;
+}
+
+/* The problem, as three plain statements. No icon cards: these are things
+   that happen to a person, not product features. */
+.site-facts {
+  list-style: none;
+  margin: 38px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+  background: var(--rule);
+  border-top: 2px solid var(--rule);
+  border-bottom: 2px solid var(--rule);
+}
+
+.site-fact {
+  /* The list's own background is the rule colour and the 2px gap lets it
+     show through as hairlines, so each row just needs to be the page. */
+  background: var(--paper);
+  padding: 24px 2px;
+}
+
+.site-section--tint .site-fact { background: var(--paper-2); }
+
+.site-fact p {
+  margin: 0;
+  font-size: clamp(20px, 2.6vw, 25px);
+  line-height: 1.4;
+  font-weight: 600;
+  max-width: 34ch;
+}
+
+.site-fact small {
+  display: block;
+  margin-top: 7px;
+  font-size: 17px;
+  font-weight: 400;
+  color: var(--ink-soft);
+  max-width: 48ch;
+}
+
+/* ── Steps. A genuine sequence, so it is genuinely numbered. ─── */
+
+.site-steps {
+  list-style: none;
+  counter-reset: step;
+  margin: 40px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 26px;
+}
+
+@media (min-width: 760px) {
+  .site-steps { grid-template-columns: repeat(2, 1fr); gap: 34px 40px; }
+}
+
+.site-step {
+  counter-increment: step;
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  gap: 18px;
+  align-items: start;
+}
+
+.site-step::before {
+  content: counter(step);
+  width: 52px;
+  height: 52px;
+  border-radius: 999px;
+  background: var(--forest);
+  color: #fff;
+  font-size: 24px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+}
+
+.site-step h3 {
+  font-size: 22px;
+  font-weight: 700;
+  margin: 10px 0 6px;
+  line-height: 1.3;
+}
+
+.site-step p {
+  font-size: 18px;
+  line-height: 1.5;
+  color: var(--ink-soft);
+  margin: 0;
+}
+
+/* ── The scam section: the emotional centre of the product. ──── */
+
+.site-scam {
+  background: var(--danger);
+  color: #fff;
+  padding: clamp(52px, 8vw, 92px) 0;
+}
+
+.site-scam .site-h2 { color: #fff; }
+
+.site-scam .site-sub { color: #ffd4d4; }
+
+.site-compare {
+  display: grid;
+  gap: 18px;
+  margin-top: 40px;
+}
+
+@media (min-width: 760px) {
+  .site-compare { grid-template-columns: 1fr 1fr; gap: 22px; }
+}
+
+.site-sms {
+  background: #fff;
+  color: var(--ink);
+  border-radius: 16px;
+  padding: 20px;
+}
+
+.site-sms-from {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 13px 4px;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  margin-bottom: 12px;
+}
+
+.site-sms-from--ok { background: var(--verified-bg); color: var(--verified); }
+.site-sms-from--bad { background: var(--danger); color: #fff; }
+
+.site-sms p {
+  font-size: 17px;
+  line-height: 1.5;
+  margin: 0;
+}
+
+.site-sms-verdict {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 2px solid var(--rule);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.4;
+  display: flex;
+  gap: 9px;
+}
+
+.site-sms-verdict--ok { color: var(--verified); }
+.site-sms-verdict--bad { color: var(--danger); }
+
+.site-scam-source {
+  font-size: 16px;
+  line-height: 1.5;
+  color: #ffd4d4;
+  margin: 34px 0 0;
+  max-width: 62ch;
+}
+
+.site-scam-source a { color: #fff; }
+
+/* ── Reach ───────────────────────────────────────────────────── */
+
+.site-stat {
+  display: grid;
+  gap: 8px;
+  margin: 36px 0 0;
+}
+
+.site-stat-figure {
+  font-size: clamp(54px, 10vw, 88px);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: var(--forest);
+  font-variant-numeric: tabular-nums;
+}
+
+.site-stat p {
+  font-size: clamp(19px, 2.3vw, 22px);
+  line-height: 1.45;
+  margin: 0;
+  max-width: 44ch;
+}
+
+.site-stat small {
+  font-size: 16px;
+  color: var(--ink-soft);
+}
+
+/* ── Closing ─────────────────────────────────────────────────── */
+
+.site-close {
+  background: var(--forest);
+  color: #fff;
+  padding: clamp(54px, 9vw, 96px) 0;
+  text-align: center;
+}
+
+.site-close .site-h2 { color: #fff; }
+
+.site-close p {
+  font-size: clamp(19px, 2.4vw, 22px);
+  color: #c3d8cd;
+  margin: 0 auto 32px;
+  max-width: 48ch;
+}
+
+.site-foot {
+  background: #0a2a20;
+  color: #8fae9f;
+  padding: 30px 0;
+  font-size: 16px;
+}
+
+.site-foot-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 26px;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.site-foot a { color: #c3d8cd; }
+
+.site-skip {
+  position: absolute;
+  left: -9999px;
+}
+
+.site-skip:focus {
+  position: fixed;
+  left: 16px;
+  top: 16px;
+  z-index: 100;
+  background: #fff;
+  color: var(--ink);
+  padding: 12px 18px;
+  border-radius: 10px;
+  font-weight: 700;
+}

@@ -1,0 +1,722 @@
+/* ──────────────────────────────────────────────────────────────
+   BoloBill — the voice screen.
+
+   Scoped under .bolo so the family-view pages keep their own theme.
+   Deliberately light in both colour schemes: our users are mostly over
+   sixty, often in bright rooms, and dark mode costs them contrast they
+   cannot spare.
+
+   Three things drove every choice here.
+
+   1. Aging eyes lose blue sensitivity before anything else, and lose
+      luminance range generally. So meaning is never carried by a blue, and
+      never by hue alone — every state also differs in luminance, in its
+      icon, and in words.
+   2. Nothing is small. Body text starts at 19px, what the app says starts
+      at 28px, and the amount is the largest thing on screen, because the
+      amount is what is being decided.
+   3. The palette is Indian public utility, not fintech: the bottle green of
+      a state transport board, the marigold of a festival garland, on plain
+      white bill stock. It should look like something official and local,
+      not like a payments startup.
+   ────────────────────────────────────────────────────────────── */
+
+.bolo,
+.site {
+  /* Surfaces */
+  --paper: #ffffff;
+  --paper-2: #f4f5f0;
+  --rule: #d8ddd2;
+
+  /* Ink — a very dark green-black, keyed to the forest band rather than a
+     neutral grey, so text and chrome read as one material. */
+  --ink: #0e1a14;
+  --ink-soft: #566055;
+
+  /* The band colour: state-transport bottle green. */
+  --forest: #0e3b2e;
+  --forest-soft: #e8efea;
+
+  /* Action. The bright marigold is for glow and focus only — it does not
+     carry enough contrast against white to hold white text, so anything
+     clickable uses the deeper tone. */
+  --marigold: #c25e00;
+  --marigold-hover: #9e4b00;
+  --marigold-bright: #f59e0b;
+
+  /* States. Each one is also an icon and a word, never colour alone. */
+  --verified: #15703a;
+  --verified-bg: #e6f2e9;
+  --danger: #b81d1d;
+  --danger-bg: #fbeaea;
+
+  --font: "Mukta", ui-sans-serif, system-ui, sans-serif;
+
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font);
+}
+
+/* The app fills the screen and the microphone sticks to the bottom of it.
+   The page itself scrolls normally rather than the thread scrolling inside
+   a capped box: on a short screen a capped thread collapses to a couple of
+   lines, which is exactly the viewport a cheap phone in landscape has. */
+.bolo {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.bolo *,
+.bolo *::before,
+.bolo *::after,
+.site *,
+.site *::before,
+.site *::after { box-sizing: border-box; }
+
+/* Focus is thick and marigold everywhere: a thin default ring is invisible
+   to the people using this. */
+.bolo :focus-visible,
+.site :focus-visible {
+  outline: 4px solid var(--marigold-bright);
+  outline-offset: 3px;
+}
+
+/* ── Header band ─────────────────────────────────────────────── */
+
+.bolo-top {
+  background: var(--forest);
+  color: #fff;
+  padding: 18px 20px 20px;
+}
+
+.bolo-top-row {
+  max-width: 560px;
+  margin: 0 auto;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.bolo-wordmark {
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  margin: 0;
+}
+
+.bolo-greet {
+  font-size: 18px;
+  font-weight: 400;
+  color: #bcd4c8;
+  margin: 4px 0 0;
+}
+
+.bolo-balance-label {
+  font-size: 15px;
+  color: #bcd4c8;
+  margin: 0;
+  text-align: right;
+}
+
+.bolo-balance {
+  font-size: 30px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  margin: 0;
+  text-align: right;
+}
+
+/* ── Scam banner ─────────────────────────────────────────────── */
+
+.bolo-alert {
+  background: var(--danger);
+  color: #fff;
+  padding: 14px 20px;
+}
+
+.bolo-alert-inner {
+  max-width: 560px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 19px;
+  font-weight: 600;
+}
+
+/* ── Tabs ────────────────────────────────────────────────────── */
+
+.bolo-tabs {
+  display: flex;
+  max-width: 560px;
+  margin: 0 auto;
+  width: 100%;
+  border-bottom: 2px solid var(--rule);
+}
+
+.bolo-tab {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 16px 8px;
+  font-family: inherit;
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--ink-soft);
+  background: none;
+  border: none;
+  border-bottom: 4px solid transparent;
+  margin-bottom: -2px;
+  cursor: pointer;
+}
+
+.bolo-tab[aria-current="page"] {
+  color: var(--forest);
+  border-bottom-color: var(--marigold);
+}
+
+.bolo-tab-count {
+  min-width: 26px;
+  height: 26px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--danger);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ── Conversation ────────────────────────────────────────────── */
+
+.bolo-main {
+  flex: 1;
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 22px 20px 28px;
+}
+
+.bolo-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+}
+
+/* What the app says. The largest text on the page after the amount —
+   this is the line she actually has to read. */
+.bolo-said {
+  font-size: 28px;
+  line-height: 1.38;
+  font-weight: 600;
+  margin: 0;
+  color: var(--ink);
+  text-wrap: pretty;
+}
+
+/* The English gloss, for a family member reading over her shoulder. */
+.bolo-gloss {
+  font-size: 17px;
+  line-height: 1.45;
+  color: var(--ink-soft);
+  margin: 8px 0 0;
+}
+
+/* What she said. Deliberately quiet and indented — it is a receipt of what
+   was heard, not part of the answer. */
+.bolo-heard {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  padding-left: 2px;
+  font-size: 19px;
+  color: var(--ink-soft);
+  margin: 0;
+}
+
+.bolo-heard-mark {
+  color: var(--marigold);
+  flex-shrink: 0;
+  font-weight: 700;
+}
+
+/* The amount box, lifted from the box on a printed bill. */
+.bolo-amount {
+  display: inline-block;
+  margin-top: 14px;
+  padding: 10px 18px 6px;
+  border: 3px solid var(--ink);
+  border-radius: 6px;
+  font-size: 50px;
+  font-weight: 800;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.bolo-said--danger { color: var(--danger); }
+.bolo-said--good { color: var(--verified); }
+
+/* ── The microphone ──────────────────────────────────────────── */
+
+.bolo-dock {
+  position: sticky;
+  bottom: 0;
+  flex-shrink: 0;
+  background: var(--paper);
+  border-top: 2px solid var(--rule);
+  padding: 16px 20px 26px;
+}
+
+.bolo-dock-inner {
+  max-width: 560px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* Live transcript. Reserves its line so the mic never jumps. */
+.bolo-live {
+  min-height: 28px;
+  font-size: 19px;
+  color: var(--ink-soft);
+  text-align: center;
+  margin: 0 0 12px;
+}
+
+.bolo-mic {
+  width: 128px;
+  height: 128px;
+  border-radius: 999px;
+  border: none;
+  background: var(--marigold);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  position: relative;
+  /* A solid offset instead of a soft grey blur: it reads as a physical
+     button rather than a floating card. */
+  box-shadow: 0 6px 0 var(--marigold-hover);
+  transition: transform 90ms ease, box-shadow 90ms ease;
+}
+
+.bolo-mic:active {
+  transform: translateY(5px);
+  box-shadow: 0 1px 0 var(--marigold-hover);
+}
+
+.bolo-mic[data-state="listening"] {
+  background: var(--danger);
+  box-shadow: 0 6px 0 #8a1515;
+}
+
+.bolo-mic[data-state="speaking"] {
+  background: var(--forest);
+  box-shadow: 0 6px 0 #082a20;
+}
+
+.bolo-mic:disabled {
+  background: #b9bdb4;
+  box-shadow: 0 6px 0 #9aa094;
+  cursor: not-allowed;
+}
+
+/* One ring, only while actually listening, so it means something. */
+.bolo-mic-ring {
+  position: absolute;
+  inset: -14px;
+  border-radius: 999px;
+  border: 4px solid var(--danger);
+  opacity: 0.45;
+  animation: bolo-pulse 1.5s ease-out infinite;
+}
+
+@keyframes bolo-pulse {
+  0% { transform: scale(0.92); opacity: 0.55; }
+  100% { transform: scale(1.12); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bolo-mic-ring { animation: none; opacity: 0.5; }
+}
+
+.bolo-mic-label {
+  margin: 14px 0 0;
+  font-size: 21px;
+  font-weight: 600;
+  text-align: center;
+  color: var(--ink);
+}
+
+.bolo-engine {
+  margin: 6px 0 0;
+  font-size: 15px;
+  color: var(--ink-soft);
+  text-align: center;
+}
+
+/* ── Big fallback buttons ────────────────────────────────────── */
+
+.bolo-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 28px;
+  padding-top: 24px;
+  border-top: 2px dashed var(--rule);
+}
+
+.bolo-choices-intro {
+  font-size: 18px;
+  color: var(--ink-soft);
+  margin: 0 0 4px;
+}
+
+.bolo-choice {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 68px;
+  padding: 0 20px;
+  font-family: inherit;
+  font-size: 21px;
+  font-weight: 600;
+  text-align: left;
+  color: var(--ink);
+  background: var(--paper);
+  border: 3px solid var(--ink);
+  border-radius: 14px;
+  cursor: pointer;
+}
+
+.bolo-choice:hover { background: var(--paper-2); }
+
+/* ── Bill cards ──────────────────────────────────────────────── */
+
+.bolo-bills {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.bolo-bill {
+  border: 2px solid var(--rule);
+  border-radius: 14px;
+  padding: 18px;
+  background: var(--paper);
+}
+
+/* A blocked message is a different kind of object, not a red-tinted bill.
+   It is inverted so it can never be mistaken for something payable. */
+.bolo-bill--blocked {
+  background: var(--danger-bg);
+  border: 3px solid var(--danger);
+}
+
+.bolo-bill-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.bolo-sender {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 13px 4px;
+  border-radius: 999px;
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.bolo-sender--ok {
+  background: var(--verified-bg);
+  color: var(--verified);
+}
+
+.bolo-sender--bad {
+  background: var(--danger);
+  color: #fff;
+}
+
+.bolo-sender--unknown {
+  background: var(--paper-2);
+  color: var(--ink-soft);
+}
+
+.bolo-paid {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--verified);
+}
+
+.bolo-sms {
+  font-size: 18px;
+  line-height: 1.5;
+  margin: 0;
+  color: var(--ink);
+}
+
+.bolo-bill-amount {
+  font-size: 38px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  margin: 12px 0 0;
+  letter-spacing: -0.02em;
+}
+
+.bolo-due {
+  font-size: 17px;
+  color: var(--ink-soft);
+  margin: 2px 0 0;
+}
+
+.bolo-pay {
+  width: 100%;
+  min-height: 64px;
+  margin-top: 16px;
+  font-family: inherit;
+  font-size: 21px;
+  font-weight: 700;
+  color: #fff;
+  background: var(--marigold);
+  border: none;
+  border-radius: 12px;
+  cursor: pointer;
+  box-shadow: 0 4px 0 var(--marigold-hover);
+}
+
+.bolo-pay:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--marigold-hover);
+}
+
+.bolo-warnbox {
+  margin-top: 14px;
+  background: var(--danger);
+  color: #fff;
+  border-radius: 10px;
+  padding: 14px 16px;
+}
+
+.bolo-warnbox p { margin: 0; }
+
+.bolo-warnbox-title {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.35;
+  display: flex;
+  gap: 9px;
+}
+
+.bolo-warnbox-why {
+  font-size: 16px;
+  line-height: 1.45;
+  margin-top: 7px !important;
+  color: #ffd9d9;
+}
+
+.bolo-empty {
+  font-size: 20px;
+  color: var(--ink-soft);
+  text-align: center;
+  padding: 48px 0;
+}
+
+/* ── PIN ─────────────────────────────────────────────────────── */
+
+.bolo-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(14, 26, 20, 0.6);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+@media (min-width: 640px) {
+  .bolo-sheet { align-items: center; }
+}
+
+.bolo-sheet-card {
+  width: 100%;
+  max-width: 440px;
+  background: var(--paper);
+  border-radius: 20px 20px 0 0;
+  padding: 24px 22px 28px;
+}
+
+@media (min-width: 640px) {
+  .bolo-sheet-card { border-radius: 20px; }
+}
+
+.bolo-pin-biller {
+  font-size: 21px;
+  color: var(--ink-soft);
+  text-align: center;
+  margin: 0;
+}
+
+.bolo-pin-amount {
+  font-size: 54px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  line-height: 1.1;
+  margin: 2px 0 0;
+  letter-spacing: -0.02em;
+}
+
+.bolo-pin-ask {
+  font-size: 20px;
+  text-align: center;
+  color: var(--ink);
+  margin: 14px 0 18px;
+}
+
+.bolo-dots {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  margin-bottom: 22px;
+}
+
+.bolo-dot {
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  border: 3px solid var(--rule);
+}
+
+.bolo-dot--on {
+  background: var(--forest);
+  border-color: var(--forest);
+}
+
+.bolo-keys {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.bolo-key {
+  height: 66px;
+  font-family: inherit;
+  font-size: 30px;
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--paper);
+  border: 2px solid var(--rule);
+  border-radius: 12px;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.bolo-key:hover { background: var(--paper-2); }
+.bolo-key:active { background: var(--forest-soft); }
+
+.bolo-cancel {
+  width: 100%;
+  min-height: 60px;
+  margin-top: 18px;
+  font-family: inherit;
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--ink-soft);
+  background: none;
+  border: 2px solid var(--rule);
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.bolo-busy {
+  font-size: 19px;
+  text-align: center;
+  color: var(--ink-soft);
+  margin: 16px 0 0;
+}
+
+/* ── Boot / error ────────────────────────────────────────────── */
+
+.bolo-boot {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: 40px 24px;
+  text-align: center;
+}
+
+.bolo-boot h1 {
+  font-size: 26px;
+  margin: 16px 0 8px;
+}
+
+.bolo-boot p {
+  font-size: 19px;
+  color: var(--ink-soft);
+  margin: 0 0 6px;
+  max-width: 40ch;
+}
+
+/* ── Language switch ─────────────────────────────────────────── */
+
+.bolo-lang {
+  display: inline-flex;
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  padding: 3px;
+  gap: 2px;
+}
+
+.bolo-lang-btn {
+  min-height: 38px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  color: #cfe0d7;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.bolo-lang-btn--on {
+  background: var(--paper);
+  color: var(--forest);
+}
+
+/* The header stacks on narrow phones so the switch never squeezes the
+   balance into two lines. */
+.bolo-top-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  max-width: 560px;
+  margin: 14px auto 0;
+}

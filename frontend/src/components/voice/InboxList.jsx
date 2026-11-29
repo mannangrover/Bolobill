@@ -1,33 +1,34 @@
-import { AlertTriangle, CheckCircle2, MessageSquare } from 'lucide-react';
+import { AlertTriangle, BadgeCheck, CircleHelp, Check } from 'lucide-react';
 
 // The bill messages, as the app sees them.
 //
-// The point of showing this at all is that the user can see WHY one of these
-// is treated differently. A message from VM-MSEDCL and a message from a
-// mobile number look identical on a phone's own SMS screen; here they do not.
-// A blocked message gets a red card, the sender spelled out, and no pay
-// button anywhere on it.
+// The whole point of showing this screen is that a verified bill and a scam
+// look identical in a phone's own SMS app. Here they cannot: a blocked
+// message is inverted into a red object with no pay button anywhere on it,
+// so it is a different kind of thing rather than a bill with a warning
+// attached. The sender ID is spelled out on every card, because that is the
+// evidence — VM-MSEDCL is the electricity board, a mobile number never is.
 
-function SenderBadge({ trusted, impersonation, senderId }) {
+function Sender({ trusted, impersonation, senderId }) {
   if (impersonation) {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bad-soft)] px-3 py-1 text-base font-semibold text-[var(--bad-text)]">
-        <AlertTriangle size={18} aria-hidden="true" />
+      <span className="bolo-sender bolo-sender--bad">
+        <AlertTriangle size={17} aria-hidden="true" />
         {senderId}
       </span>
     );
   }
   if (trusted) {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--good-soft)] px-3 py-1 text-base font-semibold text-[var(--good-text)]">
-        <CheckCircle2 size={18} aria-hidden="true" />
+      <span className="bolo-sender bolo-sender--ok">
+        <BadgeCheck size={17} aria-hidden="true" />
         {senderId}
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--warn-soft)] px-3 py-1 text-base font-semibold text-[var(--warn-text)]">
-      <MessageSquare size={18} aria-hidden="true" />
+    <span className="bolo-sender bolo-sender--unknown">
+      <CircleHelp size={17} aria-hidden="true" />
       {senderId}
     </span>
   );
@@ -35,80 +36,72 @@ function SenderBadge({ trusted, impersonation, senderId }) {
 
 export default function InboxList({ messages = [], onPay }) {
   if (!messages.length) {
-    return (
-      <p className="py-10 text-center text-xl text-ink-2">
-        Abhi koi message nahi hai.
-      </p>
-    );
+    return <p className="bolo-empty">Abhi koi message nahi aaya hai.</p>;
   }
 
   return (
-    <ul className="flex flex-col gap-4">
+    <ul className="bolo-bills">
       {messages.map((message) => {
         const blocked = message.is_impersonation || message.status === 'BLOCKED';
         const paid = message.status === 'LINKED';
+        const payable = !blocked && !paid && typeof message.amount === 'number';
 
         return (
           <li
             key={message.id}
-            className={[
-              'rounded-2xl border-2 p-5',
-              blocked
-                ? 'border-[var(--bad)] bg-[var(--bad-soft)]'
-                : 'border-line bg-surface',
-            ].join(' ')}
+            className={`bolo-bill${blocked ? ' bolo-bill--blocked' : ''}`}
           >
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
-              <SenderBadge
+            <div className="bolo-bill-head">
+              <Sender
                 trusted={message.sender_trusted}
                 impersonation={message.is_impersonation}
                 senderId={message.sender_id}
               />
               {paid && (
-                <span className="inline-flex items-center gap-1.5 text-base font-semibold text-[var(--good-text)]">
-                  <CheckCircle2 size={18} aria-hidden="true" /> Bhar diya
+                <span className="bolo-paid">
+                  <Check size={18} aria-hidden="true" /> Bhar diya
                 </span>
               )}
             </div>
 
-            <p className="text-lg leading-relaxed text-ink">{message.body}</p>
+            <p className="bolo-sms">{message.body}</p>
 
-            {typeof message.amount === 'number' && !blocked && (
-              <p className="pt-3 text-3xl font-bold tabular-nums text-ink">
-                ₹{message.amount.toLocaleString('en-IN')}
-              </p>
+            {/* An amount is only shown where it is a real amount to pay.
+                Printing the scam's figure large would lend it the same
+                standing as the genuine bills. */}
+            {!blocked && typeof message.amount === 'number' && (
+              <>
+                <p className="bolo-bill-amount">₹{message.amount.toLocaleString('en-IN')}</p>
+                {message.due_date && (
+                  <p className="bolo-due">
+                    {new Date(message.due_date).toLocaleDateString('en-IN', {
+                      day: 'numeric',
+                      month: 'long',
+                    })}{' '}
+                    tak
+                  </p>
+                )}
+              </>
             )}
 
             {blocked && (
-              <div className="mt-4 rounded-xl border-2 border-[var(--bad)] bg-surface p-4">
-                <p className="flex items-start gap-2 text-lg font-semibold text-[var(--bad-text)]">
-                  <AlertTriangle size={22} className="mt-0.5 shrink-0" aria-hidden="true" />
+              <div className="bolo-warnbox">
+                <p className="bolo-warnbox-title">
+                  <AlertTriangle size={22} aria-hidden="true" style={{ flexShrink: 0 }} />
                   Yeh message asli biller se nahi lagta. Pay mat kijiye.
                 </p>
                 {message.trust_reason && (
-                  <p className="pt-2 text-base leading-snug text-ink-2">
-                    {message.trust_reason}
-                  </p>
+                  <p className="bolo-warnbox-why">{message.trust_reason}</p>
                 )}
-                {/* Deliberately no pay button here. There is no version of
+                {/* No pay button here, deliberately. There is no version of
                     this payment we would let the user make. */}
               </div>
             )}
 
-            {!blocked && !paid && typeof message.amount === 'number' && onPay && (
-              <button
-                type="button"
-                onClick={() => onPay(message)}
-                className="mt-4 h-14 w-full rounded-2xl bg-accent text-xl font-semibold text-[var(--on-accent)] hover:bg-[var(--accent-hover)] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent"
-              >
+            {payable && onPay && (
+              <button type="button" className="bolo-pay" onClick={() => onPay(message)}>
                 Yeh bill bharo
               </button>
-            )}
-
-            {message.pressure_score > 0 && !blocked && (
-              <p className="pt-3 text-base text-[var(--warn-text)]">
-                Is message mein jaldbaazi karane wale shabd hain.
-              </p>
             )}
           </li>
         );

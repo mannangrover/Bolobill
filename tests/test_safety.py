@@ -13,7 +13,8 @@ from datetime import date
 
 import pytest
 
-from app.services.hindi_speech import amount_in_words
+from app.services.hindi_speech import amount_in_words, confirm_payment
+from app.services.language import detect_language, render, resolve
 from app.services.policy_engine import evaluate_policy
 from app.services.sender_trust import SenderTrust, verify_sender
 from app.services.sms_parser import parse_sms
@@ -255,3 +256,59 @@ class TestSpokenAmounts:
 
     def test_devanagari_form_is_produced(self):
         assert amount_in_words(1240, devanagari=True).startswith("बारह")
+
+
+# --- Choosing a language --------------------------------------------------
+
+
+class TestLanguage:
+    @pytest.mark.parametrize("utterance,expected", [
+        ("bijli ka bill kitna hai", "hinglish"),
+        ("mera light ka bill kitna aaya hai", "hinglish"),
+        ("haan", "hinglish"),
+        ("बिजली का बिल कितना है", "hi"),
+        ("how much is my electricity bill", "en"),
+        ("pay the gas bill", "en"),
+    ])
+    def test_detects_what_was_spoken(self, utterance, expected):
+        assert detect_language(utterance) is not None
+        assert detect_language(utterance) == expected
+
+    def test_an_explicit_choice_beats_detection(self):
+        """Someone who has tapped English should not be dragged back to Hindi
+        because one word of their sentence looked Hindi."""
+        assert resolve("en", "bijli ka bill kitna hai") == "en"
+        assert resolve("hi", "how much is my bill") == "hi"
+
+    def test_auto_follows_the_speaker(self):
+        assert resolve("auto", "how much is my bill") == "en"
+        assert resolve("auto", "bijli ka bill kitna hai") == "hinglish"
+
+    def test_hinglish_speaks_devanagari_but_shows_roman(self):
+        """The voice needs Devanagari to pronounce Hindi correctly, while the
+        screen needs Latin — a Hinglish speaker usually speaks Hindi but
+        reads it slowly, if at all."""
+        said = confirm_payment("बिजली", "bijli", "MSEDCL", 1240).to_dict()
+        out = render(said, "hinglish")
+        assert out["speech_lang"] == "hi-IN"
+        assert "बिजली" in out["spoken"]
+        assert "bijli" in out["display"]
+
+    def test_english_mode_speaks_english(self):
+        said = confirm_payment("बिजली", "bijli", "MSEDCL", 1240).to_dict()
+        out = render(said, "en")
+        assert out["speech_lang"] == "en-IN"
+        assert "1,240" in out["spoken"]
+
+    def test_hindi_mode_shows_devanagari(self):
+        said = confirm_payment("बिजली", "bijli", "MSEDCL", 1240).to_dict()
+        out = render(said, "hi")
+        assert out["display"] == out["spoken"]
+        assert "रुपये" in out["display"]
+
+    def test_the_amount_is_identical_in_every_language(self):
+        """The phrasing changes; the decision and the figure never do."""
+        said = confirm_payment("बिजली", "bijli", "MSEDCL", 1240).to_dict()
+        assert "बारह सौ" in render(said, "hi")["spoken"]
+        assert "baarah sau" in render(said, "hinglish")["display"]
+        assert "1,240" in render(said, "en")["display"]

@@ -33,18 +33,33 @@ export function mediaRecorderSupported() {
 }
 
 /** Pick the best available Hindi voice, else an Indian English one, else anything. */
-function pickVoice(voices) {
+function pickVoice(voices, lang = 'hi-IN') {
   if (!voices?.length) return null;
+  const base = lang.split('-')[0];
   return (
-    voices.find((v) => v.lang === 'hi-IN') ||
-    voices.find((v) => v.lang?.startsWith('hi')) ||
+    voices.find((v) => v.lang === lang) ||
+    voices.find((v) => v.lang?.startsWith(base)) ||
+    // An Indian English voice reads romanised Hindi far more intelligibly
+    // than a US one, so it is the preferred fallback either way.
     voices.find((v) => v.lang === 'en-IN') ||
     voices.find((v) => v.lang?.startsWith('en')) ||
     voices[0]
   );
 }
 
-export function useSpeech({ serverTranscription = false, onResult, onError } = {}) {
+// Which language the recogniser should expect. Hindi covers Hinglish far
+// better than English does — the sentence structure is Hindi even when half
+// the words are English — so it is the default for everything but 'en'.
+function recognitionLangFor(mode) {
+  return mode === 'en' ? 'en-IN' : 'hi-IN';
+}
+
+export function useSpeech({
+  serverTranscription = false,
+  langMode = 'auto',
+  onResult,
+  onError,
+} = {}) {
   const [listening, setListening] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const [interim, setInterim] = useState('');
@@ -64,7 +79,7 @@ export function useSpeech({ serverTranscription = false, onResult, onError } = {
   const chunksRef = useRef([]);
   const streamRef = useRef(null);
   const silenceTimerRef = useRef(null);
-  const voiceRef = useRef(null);
+  const voicesRef = useRef([]);
   const finalRef = useRef('');
   // Latest callbacks, so the long-lived recognition object never calls a
   // stale closure after a re-render.
@@ -77,7 +92,7 @@ export function useSpeech({ serverTranscription = false, onResult, onError } = {
   // --- Voices ------------------------------------------------------------
   useEffect(() => {
     if (!speechSynthesisSupported()) return undefined;
-    const load = () => { voiceRef.current = pickVoice(window.speechSynthesis.getVoices()); };
+    const load = () => { voicesRef.current = window.speechSynthesis.getVoices(); };
     load();
     window.speechSynthesis.addEventListener('voiceschanged', load);
     return () => window.speechSynthesis.removeEventListener('voiceschanged', load);
@@ -91,15 +106,16 @@ export function useSpeech({ serverTranscription = false, onResult, onError } = {
   }, []);
 
   // --- Speaking ----------------------------------------------------------
-  const speak = useCallback((text, { onEnd } = {}) => {
+  const speak = useCallback((text, { onEnd, lang = 'hi-IN' } = {}) => {
     if (!text) { onEnd?.(); return; }
     if (!speechSynthesisSupported()) { onEnd?.(); return; }
 
     window.speechSynthesis.cancel();
 
     const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = 'hi-IN';
-    if (voiceRef.current) utterance.voice = voiceRef.current;
+    utterance.lang = lang;
+    const voice = pickVoice(voicesRef.current, lang);
+    if (voice) utterance.voice = voice;
     // Slower than default: this is a number someone is about to pay.
     utterance.rate = 0.88;
     utterance.pitch = 1;
@@ -125,7 +141,7 @@ export function useSpeech({ serverTranscription = false, onResult, onError } = {
     }
 
     const recognition = new SpeechRecognition();
-    recognition.lang = 'hi-IN';
+    recognition.lang = recognitionLangFor(langMode);
     recognition.interimResults = true;
     recognition.continuous = false;
     recognition.maxAlternatives = 3;
@@ -187,7 +203,7 @@ export function useSpeech({ serverTranscription = false, onResult, onError } = {
     }, SILENCE_TIMEOUT_MS);
 
     return true;
-  }, [clearSilenceTimer]);
+  }, [clearSilenceTimer, langMode]);
 
   // --- Listening: record and send to Whisper -----------------------------
   const startRecording = useCallback(async () => {
@@ -212,7 +228,7 @@ export function useSpeech({ serverTranscription = false, onResult, onError } = {
 
         const form = new FormData();
         form.append('audio', blob, 'speech.webm');
-        form.append('language', 'hi');
+        form.append('lang_mode', langMode);
 
         try {
           const res = await fetch('/voice/transcribe', { method: 'POST', body: form });
@@ -246,7 +262,7 @@ export function useSpeech({ serverTranscription = false, onResult, onError } = {
       onErrorRef.current?.('permission');
       return false;
     }
-  }, [clearSilenceTimer]);
+  }, [clearSilenceTimer, langMode]);
 
   const startListening = useCallback(async () => {
     stopSpeaking();

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertTriangle, HelpCircle, Mic, Receipt, Wallet } from 'lucide-react';
+import { AlertTriangle, HelpCircle, ListChecks, Mic, Receipt, Wallet } from 'lucide-react';
 import { useSpeech } from '../hooks/useSpeech';
 import MicButton from '../components/voice/MicButton';
-import Bubble from '../components/voice/Bubble';
+import { Said, Heard } from '../components/voice/Utterance';
 import PinPad from '../components/voice/PinPad';
 import InboxList from '../components/voice/InboxList';
+import LanguageSwitch from '../components/voice/LanguageSwitch';
 
 // The product.
 //
@@ -36,6 +37,9 @@ export default function Voice() {
   const [account, setAccount] = useState(null);
   const [profile, setProfile] = useState(null);
   const [serverTranscription, setServerTranscription] = useState(false);
+  const [langMode, setLangMode] = useState(
+    () => localStorage.getItem('bolobill.lang') || 'auto'
+  );
   const [booted, setBooted] = useState(false);
   const [bootError, setBootError] = useState(null);
 
@@ -47,9 +51,14 @@ export default function Voice() {
   // depending on declaration order inside the component body.
   const sendTurnRef = useRef(null);
   const speakRef = useRef(null);
+  const langModeRef = useRef('auto');
 
   useEffect(() => { pendingRef.current = pending; }, [pending]);
   useEffect(() => { failuresRef.current = failures; }, [failures]);
+  useEffect(() => {
+    langModeRef.current = langMode;
+    localStorage.setItem('bolobill.lang', langMode);
+  }, [langMode]);
 
   const push = useCallback((entry) => {
     setMessages((prev) => [...prev, { key: nextKey(), ...entry }]);
@@ -101,7 +110,12 @@ export default function Voice() {
       english: 'It is a little noisy. Please say that again.',
       tone: 'warn',
     });
-    speakRef.current?.('थोड़ा शोर लग रहा है, कृपया फिर से बोलिए।');
+    speakRef.current?.(
+      langModeRef.current === 'en'
+        ? 'It is a little noisy. Please say that again.'
+        : 'थोड़ा शोर लग रहा है, कृपया फिर से बोलिए।',
+      { lang: langModeRef.current === 'en' ? 'en-IN' : 'hi-IN' }
+    );
     if (next >= 2) setShowButtons(true);
   }, [push]);
 
@@ -110,6 +124,7 @@ export default function Voice() {
     speak, startListening, stopListening, canListen,
   } = useSpeech({
     serverTranscription,
+    langMode,
     onResult: handleTranscript,
     onError: handleSpeechError,
   });
@@ -132,7 +147,7 @@ export default function Voice() {
       amount: reply.data?.message?.amount ?? reply.amount,
       tone,
     });
-    speak(say.spoken);
+    speak(say.spoken, { lang: say.speech_lang || 'hi-IN' });
 
     if (reply.action === 'await_confirmation') {
       setPending(reply.pending);
@@ -161,6 +176,7 @@ export default function Voice() {
           source: payload.source || 'browser',
           pending: pendingRef.current,
           failed_attempts: failuresRef.current,
+          lang_mode: langModeRef.current,
         }),
       });
       if (!res.ok) throw new Error(`turn failed: ${res.status}`);
@@ -214,6 +230,7 @@ export default function Voice() {
           sms_message_id: pending.sms_message_id,
           amount: pending.amount,
           pin,
+          lang_mode: langModeRef.current,
         }),
       });
       const data = await res.json();
@@ -252,11 +269,11 @@ export default function Voice() {
       try {
         // A reviewer opening the port should land on a working app, not a
         // login form. If there is no session yet, take the demo one.
-        let res = await fetch('/voice/session');
+        let res = await fetch(`/voice/session?lang_mode=${langModeRef.current}`);
         if (res.status === 401) {
           const login = await fetch('/voice/demo-login', { method: 'POST' });
           if (!login.ok) throw new Error('demo login unavailable');
-          res = await fetch('/voice/session');
+          res = await fetch(`/voice/session?lang_mode=${langModeRef.current}`);
         }
         if (!res.ok) throw new Error(`session failed: ${res.status}`);
 
@@ -277,7 +294,7 @@ export default function Voice() {
         // Browsers block speech until the user interacts, so this first line
         // may stay silent. The text is always there, and the mic button
         // unlocks the voice.
-        speak(data.say.spoken);
+        speak(data.say.spoken, { lang: data.say.speech_lang || 'hi-IN' });
         refreshInbox();
       } catch (error) {
         if (!cancelled) setBootError(error.message || 'Could not start');
@@ -296,117 +313,127 @@ export default function Voice() {
 
   if (bootError) {
     return (
-      <main className="mx-auto flex min-h-dvh max-w-xl flex-col items-center justify-center gap-4 p-6 text-center">
-        <AlertTriangle size={48} className="text-[var(--bad-text)]" aria-hidden="true" />
-        <h1 className="text-2xl font-semibold text-ink">App shuru nahi ho paaya</h1>
-        <p className="text-lg text-ink-2">{bootError}</p>
-        <p className="text-base text-ink-3">
-          If you have just run <code>docker compose up</code>, give the database
-          a few seconds and reload.
-        </p>
-      </main>
+      <div className="bolo">
+        <div className="bolo-boot">
+          <div>
+            <AlertTriangle size={52} color="var(--danger)" aria-hidden="true" />
+            <h1>App shuru nahi ho paaya</h1>
+            <p>{bootError}</p>
+            <p>
+              Agar abhi <code>docker compose up</code> chalaya hai, database ko
+              kuch second dijiye aur page reload kijiye.
+            </p>
+          </div>
+        </div>
+      </div>
     );
   }
 
   return (
-    <div className="flex min-h-dvh flex-col bg-page">
-      {/* Header: who and how much. Nothing else competes with it. */}
-      <header className="border-b-2 border-line bg-surface px-5 py-4">
-        <div className="mx-auto flex max-w-2xl items-center justify-between gap-4">
+    <div className="bolo">
+      <header className="bolo-top">
+        <div className="bolo-top-row">
           <div>
-            <h1 className="text-2xl font-bold text-ink">BoloBill</h1>
-            <p className="text-base text-ink-2">
+            <h1 className="bolo-wordmark">BoloBill</h1>
+            <p className="bolo-greet">
               {profile?.name ? `Namaste, ${profile.name}` : 'Bolkar bill bhariye'}
             </p>
           </div>
           {account && (
-            <div className="text-right">
-              <p className="flex items-center justify-end gap-1.5 text-base text-ink-2">
-                <Wallet size={18} aria-hidden="true" /> Khaata
+            <div>
+              <p className="bolo-balance-label">
+                <Wallet size={15} style={{ verticalAlign: '-2px' }} aria-hidden="true" /> Khaate mein
               </p>
-              <p className="text-2xl font-bold tabular-nums text-ink">
+              <p className="bolo-balance">
                 ₹{Number(account.balance).toLocaleString('en-IN')}
               </p>
             </div>
           )}
         </div>
+        <div className="bolo-top-meta">
+          <LanguageSwitch value={langMode} onChange={setLangMode} />
+        </div>
       </header>
 
       {blockedCount > 0 && (
-        <div className="border-b-2 border-[var(--bad)] bg-[var(--bad-soft)] px-5 py-3">
-          <p className="mx-auto flex max-w-2xl items-center gap-2 text-lg font-semibold text-[var(--bad-text)]">
+        <div className="bolo-alert" role="status">
+          <div className="bolo-alert-inner">
             <AlertTriangle size={22} aria-hidden="true" />
-            {blockedCount} farzi message roka gaya
-          </p>
+            <span>
+              {blockedCount === 1
+                ? '1 farzi message roka gaya'
+                : `${blockedCount} farzi message roke gaye`}
+            </span>
+          </div>
         </div>
       )}
 
-      {/* Tabs. Exactly two, never nested. */}
-      <nav className="border-b-2 border-line bg-surface" aria-label="Sections">
-        <div className="mx-auto flex max-w-2xl">
-          {TABS.map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setTab(id)}
-              aria-current={tab === id ? 'page' : undefined}
-              className={[
-                'flex flex-1 items-center justify-center gap-2 py-4 text-xl font-semibold',
-                'focus-visible:outline-3 focus-visible:-outline-offset-4 focus-visible:outline-accent',
-                tab === id
-                  ? 'border-b-4 border-accent text-accent'
-                  : 'border-b-4 border-transparent text-ink-2',
-              ].join(' ')}
-            >
-              <Icon size={24} aria-hidden="true" />
-              {label}
-            </button>
-          ))}
-        </div>
+      <nav className="bolo-tabs" aria-label="Sections">
+        {TABS.map(({ id, label, icon: Icon }) => (
+          <button
+            key={id}
+            type="button"
+            className="bolo-tab"
+            onClick={() => setTab(id)}
+            aria-current={tab === id ? 'page' : undefined}
+          >
+            <Icon size={22} aria-hidden="true" />
+            {label}
+            {id === 'bills' && blockedCount > 0 && (
+              <span className="bolo-tab-count">{blockedCount}</span>
+            )}
+          </button>
+        ))}
       </nav>
 
-      <main id="main" className="mx-auto w-full max-w-2xl flex-1 px-5 py-6">
+      <main id="main" className="bolo-main">
         {tab === 'talk' ? (
           <>
-            <div className="flex flex-col gap-5" aria-live="polite" aria-atomic="false">
-              {!booted && (
-                <p className="py-10 text-center text-xl text-ink-2">Shuru ho raha hai…</p>
+            <div className="bolo-thread" aria-live="polite">
+              {!booted && <p className="bolo-empty">Shuru ho raha hai…</p>}
+
+              {messages.map((message) =>
+                message.from === 'user' ? (
+                  <Heard key={message.key} text={message.text} />
+                ) : (
+                  <Said
+                    key={message.key}
+                    text={message.text}
+                    english={message.english}
+                    amount={message.amount}
+                    tone={message.tone}
+                  />
+                )
               )}
-              {messages.map((message) => (
-                <Bubble
-                  key={message.key}
-                  from={message.from}
-                  text={message.text}
-                  english={message.english}
-                  amount={message.amount}
-                  tone={message.tone}
-                />
-              ))}
               <div ref={transcriptEndRef} />
             </div>
 
             {showButtons && (
-              <div className="flex flex-col gap-3 pt-6">
+              <div className="bolo-choices">
+                <p className="bolo-choices-intro">Ya phir yeh dabaiye:</p>
                 <button
                   type="button"
+                  className="bolo-choice"
                   onClick={() => sendPhrase('bijli ka bill kitna hai')}
-                  className="h-16 rounded-2xl border-2 border-line bg-surface text-xl font-semibold text-ink hover:bg-surface-2 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent"
                 >
+                  <Receipt size={26} aria-hidden="true" />
                   Bill suno
                 </button>
                 <button
                   type="button"
+                  className="bolo-choice"
                   onClick={() => sendPhrase('bill bhar do')}
-                  className="h-16 rounded-2xl border-2 border-line bg-surface text-xl font-semibold text-ink hover:bg-surface-2 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent"
                 >
+                  <ListChecks size={26} aria-hidden="true" />
                   Bill bharo
                 </button>
                 <button
                   type="button"
+                  className="bolo-choice"
                   onClick={() => sendPhrase('madad chahiye')}
-                  className="flex h-16 items-center justify-center gap-2 rounded-2xl border-2 border-line bg-surface text-xl font-semibold text-ink hover:bg-surface-2 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent"
                 >
-                  <HelpCircle size={24} aria-hidden="true" /> Madad
+                  <HelpCircle size={26} aria-hidden="true" />
+                  Madad
                 </button>
               </div>
             )}
@@ -422,16 +449,12 @@ export default function Voice() {
         )}
       </main>
 
-      {/* The microphone, pinned to the bottom where a thumb reaches it. */}
       {tab === 'talk' && (
-        <div className="sticky bottom-0 border-t-2 border-line bg-surface px-5 pb-7 pt-5">
-          <div className="mx-auto max-w-2xl">
-            {/* Live transcript, so the user or a family member can see what
-                was actually heard — not what we claim was said. */}
-            <p
-              className="min-h-[2rem] pb-3 text-center text-lg italic text-ink-3"
-              aria-live="polite"
-            >
+        <div className="bolo-dock">
+          <div className="bolo-dock-inner">
+            {/* Live transcript, so she or a family member can see what was
+                actually heard — not what we claim was said. */}
+            <p className="bolo-live" aria-live="polite">
               {interim || (listening ? 'Sun rahe hain…' : '')}
             </p>
 
@@ -443,18 +466,13 @@ export default function Voice() {
               onStop={stopListening}
             />
 
-            <p className="pt-4 text-center text-sm text-ink-3">
-              {engine === 'whisper'
-                ? 'Awaaz Whisper se pehchani ja rahi hai'
-                : 'Awaaz is phone par hi pehchani ja rahi hai'}
+            <p className="bolo-engine">
+              {!canListen
+                ? 'Chrome kholiye, ya neeche ke bade button dabaiye'
+                : engine === 'whisper'
+                  ? 'Awaaz Whisper se pehchani ja rahi hai'
+                  : 'Awaaz isi phone par pehchani ja rahi hai'}
             </p>
-
-            {!canListen && (
-              <p className="pt-2 text-center text-base text-[var(--warn-text)]">
-                Is browser mein mic kaam nahi karta. Chrome kholiye, ya neeche ke
-                bade button dabaiye.
-              </p>
-            )}
           </div>
         </div>
       )}

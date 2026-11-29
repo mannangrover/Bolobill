@@ -37,11 +37,14 @@ from app.services.voice_intent import (
 )
 
 # How the app refers to each biller out loud. Users say "bijli", not "MSEDCL".
+# How the app names each biller out loud, per language. Users say "bijli",
+# never "MSEDCL" — but in English the company name is clearer than the
+# category, so "send 1,240 to MSEDCL" rather than "send 1,240 to electricity".
 BILLER_SPEECH = {
-    "MSEDCL Electricity": ("बिजली", "bijli", "electricity"),
-    "Jio Mobile": ("मोबाइल", "mobile", "mobile"),
-    "Mahanagar Gas": ("गैस", "gas", "gas"),
-    "BMC Water Supply": ("पानी", "paani", "water"),
+    "MSEDCL Electricity": ("बिजली", "bijli", "MSEDCL electricity"),
+    "Jio Mobile": ("मोबाइल", "mobile", "Jio mobile"),
+    "Mahanagar Gas": ("गैस", "gas", "Mahanagar Gas"),
+    "BMC Water Supply": ("पानी", "paani", "BMC water"),
 }
 
 # Below this balance after paying, we warn before going ahead.

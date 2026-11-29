@@ -13,8 +13,9 @@ import PageLoader from './components/ui/PageLoader';
 // The voice screen is the product, so it is not code-split away behind a
 // lazy boundary: it is the first and usually only thing anyone loads.
 import Voice from './pages/Voice';
-
-const Landing = lazy(() => import('./pages/Landing'));
+// The landing page is the front door and sits outside the Suspense
+// boundary, so it is imported directly rather than lazily.
+import Landing from './pages/Landing';
 const Login = lazy(() => import('./pages/Login'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const PayBill = lazy(() => import('./pages/PayBill'));
@@ -35,8 +36,8 @@ function Gate() {
     return (
       <Suspense fallback={<PageLoader full />}>
         <Routes>
-          <Route path="/" element={<Voice />} />
-          <Route path="/about" element={<Landing />} />
+          <Route path="/" element={<Landing />} />
+          <Route path="/app" element={<Voice />} />
           <Route path="/login" element={<Login />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
@@ -48,7 +49,8 @@ function Gate() {
     <AccountProvider>
       <ApprovalsProvider>
         <Routes>
-          <Route path="/" element={<Voice />} />
+          <Route path="/" element={<Landing />} />
+          <Route path="/app" element={<Voice />} />
           <Route element={<AppShell />}>
             <Route path="/family" element={<Dashboard />} />
             <Route path="/pay" element={<PayBill />} />

@@ -30,6 +30,7 @@ from app.core.enums import ApprovalStatus, BillStatus, SmsStatus
 from app.db.session import get_db_session
 from app.models import Account, Approval, Biller, Bill, SmsMessage, User
 from app.services import hindi_speech as speech
+from app.services import language
 from app.services import voice_session
 from app.services.bill_submission import submit_bill
 from app.services.sms_parser import parse_sms
@@ -58,6 +59,8 @@ class TurnRequest(BaseModel):
     pending: dict | None = None
     # How many times in a row we have failed to understand this user.
     failed_attempts: int = 0
+    # "auto", "hi", "hinglish" or "en". Auto answers in whatever they spoke.
+    lang_mode: str = "auto"
 
 
 class PayRequest(BaseModel):
@@ -68,6 +71,7 @@ class PayRequest(BaseModel):
     # between the spoken confirmation and the PIN.
     amount: float
     pin: str = Field(min_length=4, max_length=6)
+    lang_mode: str = "auto"
 
 
 @router.get("/status")
@@ -107,14 +111,22 @@ async def demo_login(
 
 @router.get("/session")
 async def voice_session_start(
+    lang_mode: str = "auto",
     db: AsyncSession = Depends(get_db_session),
     current_user: User = Depends(require_current_user),
 ) -> dict:
     reply = await voice_session.greet(db, current_user)
+    # The opening line has no utterance to detect from, so a user who has not
+    # chosen gets Hinglish -- the common case, and the one that still shows
+    # Latin script to someone who cannot read Devanagari.
+    greet_lang = language.resolve(lang_mode if lang_mode != "auto" else None, None)
     account = await db.scalar(select(Account).where(Account.user_id == current_user.id))
 
+    payload = reply.to_dict()
+    payload["say"] = language.render(payload["say"], greet_lang)
+
     return {
-        **reply.to_dict(),
+        **payload,
         "user": {
             "name": current_user.name,
             "trusted_contact": current_user.trusted_contact_name,
@@ -126,6 +138,8 @@ async def voice_session_start(
         },
         "speech": {
             "server_transcription": server_transcription_available(),
+            "lang_mode": lang_mode,
+            "lang": greet_lang,
         },
     }
 
@@ -133,7 +147,7 @@ async def voice_session_start(
 @router.post("/transcribe")
 async def transcribe_audio(
     audio: UploadFile = File(...),
-    language: str = Form(default="hi"),
+    lang_mode: str = Form(default="auto"),
     current_user: User = Depends(require_current_user),
 ) -> dict:
     """Whisper transcription. Returns 503 when no key is configured, which is
@@ -148,8 +162,11 @@ async def transcribe_audio(
     payload = await audio.read()
 
     try:
-        result = await transcribe(payload, filename=audio.filename or "speech.webm",
-                                  language=language)
+        result = await transcribe(
+            payload,
+            filename=audio.filename or "speech.webm",
+            language=language.transcription_language(lang_mode),
+        )
     except SpeechNotConfigured:
         raise HTTPException(status_code=503, detail="Server transcription is not configured.")
     except ValueError as exc:
@@ -173,20 +190,29 @@ async def voice_turn(
     current_user: User = Depends(require_current_user),
 ) -> dict:
     transcript = (payload.transcript or "").strip()
+    lang = language.resolve(payload.lang_mode, transcript)
+
+    def answer(reply_dict: dict) -> dict:
+        reply_dict["say"] = language.render(reply_dict.get("say"), lang)
+        return reply_dict
 
     if not transcript:
-        return voice_session.VoiceReply(
-            utterance=speech.didnt_catch_that(),
-            offer_buttons=payload.failed_attempts >= 1,
-        ).to_dict()
+        return answer(
+            voice_session.VoiceReply(
+                utterance=speech.didnt_catch_that(),
+                offer_buttons=payload.failed_attempts >= 1,
+            ).to_dict()
+        )
 
     # A browser that is itself unsure should not have us acting confidently.
     if payload.confidence is not None and payload.confidence < 0.4:
-        return voice_session.VoiceReply(
-            utterance=speech.didnt_catch_that(),
-            offer_buttons=payload.failed_attempts >= 1,
-            data={"heard": transcript, "low_confidence": True},
-        ).to_dict()
+        return answer(
+            voice_session.VoiceReply(
+                utterance=speech.didnt_catch_that(),
+                offer_buttons=payload.failed_attempts >= 1,
+                data={"heard": transcript, "low_confidence": True},
+            ).to_dict()
+        )
 
     intent = await parse_intent(transcript)
 
@@ -198,9 +224,10 @@ async def voice_turn(
         failed_attempts=payload.failed_attempts,
     )
 
-    result = reply.to_dict()
+    result = answer(reply.to_dict())
     result["heard"] = transcript
     result["understood"] = intent.to_dict()
+    result["detected_language"] = language.detect_language(transcript)
     return result
 
 
@@ -267,6 +294,9 @@ async def voice_pay(
     # blocked scam sat in the inbox labelled "Bhar diya", telling the user we
     # had paid the very thing we refused to pay.
     outcome = _spoken_outcome(submission, parsed, current_user, message)
+    outcome["say"] = language.render(
+        outcome.get("say"), language.resolve(payload.lang_mode, None)
+    )
 
     message.bill_id = uuid.UUID(str(submission.bill.id))
     message.status = (

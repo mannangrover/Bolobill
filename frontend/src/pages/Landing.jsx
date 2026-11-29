@@ -1,192 +1,247 @@
-import { lazy, Suspense } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, FileSearch, ShieldCheck, CreditCard, Clock } from 'lucide-react';
-import Navbar from '../components/Navbar';
-import { LogoMark } from '../components/Logo';
-import Badge from '../components/ui/Badge';
-import { buttonClasses } from '../components/ui/buttonClasses';
-import SpendingChart from '../components/SpendingChart';
-import Reveal from '../lib/Reveal';
-import { fmtMonthShort } from '../utils/format';
+import { AlertTriangle, BadgeCheck, Mic, ShieldCheck } from 'lucide-react';
 
-const AgentStory = lazy(() => import('../components/landing/AgentStory'));
+// The front of the building.
+//
+// Written for two readers at once: someone deciding whether this is for
+// their parents, and a judge reading it in two minutes. So the page leads
+// with the product actually working rather than with a promise, and every
+// claim that can be checked is sourced.
+//
+// The hero is not a screenshot. It is the conversation itself, typeset at
+// poster scale — because the conversation IS the product, and a shrunken
+// phone mockup would make the one distinctive thing small.
 
-const PIPELINE = [
-  { icon: FileSearch, title: 'Extraction', body: 'Reads each bill and validates the amount, due date, and biller.' },
-  { icon: ShieldCheck, title: 'Policy & fraud check', body: 'Compares it against your history and spending limits.' },
-  { icon: CreditCard, title: 'Payment', body: 'Pays automatically, or routes to you for a quick approval.' },
+const STEPS = [
+  {
+    title: 'Bill apne aap aa jaata hai',
+    body: 'Bill messages are read from the phone, with permission. The biller, the amount and the due date are pulled out. Nothing to type, nothing to copy.',
+  },
+  {
+    title: 'Aap poochhiye',
+    body: '"Bijli ka bill kitna aaya hai?" in Hindi, English or both at once. The answer is spoken aloud and shown in large type.',
+  },
+  {
+    title: 'BoloBill pehle jaanchta hai',
+    body: 'Before any money moves: is the sender really the biller, does Bharat BillPay agree with the amount, is this a repeat, is it unusual, will enough be left.',
+  },
+  {
+    title: 'Aap "haan" kahiye, phir PIN',
+    body: 'The biller and amount are repeated back, then it waits for a clear yes and your UPI PIN. Say "ruko" at any point and it stops.',
+  },
 ];
-
-const FACTS = [
-  ['3 agents', 'review every bill'],
-  ['24/7', 'monitoring for due dates'],
-  ['Every decision', 'logged with its reason'],
-];
-
-// Six months of illustrative spend for the hero preview, labelled with real
-// month names so the mock reads the way the product does.
-const PREVIEW = [1120, 980, 1310, 1240, 1480, 1190].map((value, i) => {
-  const d = new Date();
-  d.setMonth(d.getMonth() - (5 - i), 1);
-  return { key: `${d.getFullYear()}-${d.getMonth()}`, label: fmtMonthShort(d), value };
-});
-
-function Hero() {
-  return (
-    <section className="px-6 pb-20 pt-32 sm:pt-40">
-      <div className="mx-auto grid max-w-6xl items-center gap-12 lg:grid-cols-2">
-        <div>
-          <p className="text-sm font-medium text-accent">Household bills, handled</p>
-          <h1 className="mt-4 text-4xl font-semibold tracking-tight text-ink sm:text-6xl">
-            Your bills, paid on time. Your say on anything unusual.
-          </h1>
-          <p className="mt-5 max-w-lg text-lg text-ink-2">
-            BoloBill reads each bill, checks it against your history, and pays the routine ones automatically. Anything out of
-            the ordinary waits for you.
-          </p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Link to="/login?mode=signup" className={buttonClasses({ size: 'lg' })}>
-              Create Free Account
-              <ArrowRight aria-hidden="true" className="h-4 w-4" />
-            </Link>
-            <Link to="/login" className={buttonClasses({ variant: 'secondary', size: 'lg' })}>
-              Log In
-            </Link>
-          </div>
-          <dl className="mt-10 grid grid-cols-3 gap-4 border-t border-line pt-6">
-            {FACTS.map(([value, label]) => (
-              <div key={label}>
-                <dt className="text-sm text-ink-3">{label}</dt>
-                <dd className="order-first text-lg font-semibold text-ink">{value}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-
-        <Reveal className="rounded-lg border border-line bg-surface p-5 sm:p-6" delay={0.1}>
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-ink-2">My Account</p>
-              <p className="text-3xl font-semibold text-ink">₹30,860.00</p>
-            </div>
-            <LogoMark className="h-8 w-8" />
-          </div>
-          <div className="mt-5 grid grid-cols-2 gap-3">
-            <div className="rounded-sm border border-line p-3">
-              <p className="text-xs text-ink-3">Upcoming</p>
-              <p className="mt-1 text-lg font-semibold text-ink">₹6,090</p>
-            </div>
-            <div className="rounded-sm border border-line p-3">
-              <p className="text-xs text-ink-3">Needs approval</p>
-              <p className="mt-1 flex items-center gap-2 text-lg font-semibold text-ink">
-                1 <Badge status="APPROVAL_REQUIRED" />
-              </p>
-            </div>
-          </div>
-          <div className="mt-5 border-t border-line pt-4">
-            <p className="text-sm font-medium text-ink">Paid per month</p>
-            <SpendingChart data={PREVIEW} caption="Illustrative monthly spend" />
-          </div>
-        </Reveal>
-      </div>
-    </section>
-  );
-}
-
-function Pipeline() {
-  return (
-    <section aria-labelledby="pipeline-heading" className="border-t border-line bg-surface px-6 py-20 sm:py-28">
-      <div className="mx-auto max-w-5xl">
-        <Reveal className="max-w-2xl">
-          <h2 id="pipeline-heading" className="text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
-            How a bill gets paid
-          </h2>
-          <p className="mt-3 text-ink-2">Three agents work in sequence on every bill you submit.</p>
-        </Reveal>
-        <ol className="mt-12 grid gap-4 sm:grid-cols-3">
-          {PIPELINE.map(({ icon: Icon, title, body }, i) => (
-            <Reveal as="li" key={title} delay={i * 0.08} className="rounded-md border border-line bg-page p-5">
-              <div className="flex items-center gap-3">
-                <span className="flex h-9 w-9 items-center justify-center rounded-sm bg-accent-soft text-accent">
-                  <Icon aria-hidden="true" className="h-4 w-4" />
-                </span>
-                <span className="text-xs font-medium text-ink-3">Step {i + 1}</span>
-              </div>
-              <h3 className="mt-4 text-base font-semibold text-ink">{title}</h3>
-              <p className="mt-1.5 text-sm text-ink-2">{body}</p>
-            </Reveal>
-          ))}
-        </ol>
-      </div>
-    </section>
-  );
-}
-
-function Control() {
-  return (
-    <section aria-labelledby="control-heading" className="border-t border-line px-6 py-20 sm:py-28">
-      <div className="mx-auto grid max-w-5xl items-center gap-10 sm:grid-cols-2">
-        <Reveal>
-          <h2 id="control-heading" className="text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
-            You stay in control
-          </h2>
-          <p className="mt-4 text-ink-2">
-            Routine, expected charges get paid automatically. An unusually high amount, a first-time biller, or a possible
-            duplicate pauses and asks you first — with the reason spelled out.
-          </p>
-        </Reveal>
-        <Reveal delay={0.1} className="rounded-md border border-line bg-surface p-5">
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-sm font-medium text-ink">Tata Power — ₹6,200.00</p>
-            <Badge status="APPROVAL_REQUIRED" />
-          </div>
-          <p className="mt-3 flex items-start gap-2 text-sm text-ink-2">
-            <Clock aria-hidden="true" className="mt-0.5 h-4 w-4 flex-none text-warn-text" />
-            Amount is 4.6× your usual electricity bill and above the ₹5,000 auto-pay limit.
-          </p>
-          <div className="mt-4 flex gap-2">
-            <span className={buttonClasses({ size: 'sm' })}>Approve</span>
-            <span className={buttonClasses({ variant: 'secondary', size: 'sm' })}>Reject</span>
-          </div>
-        </Reveal>
-      </div>
-    </section>
-  );
-}
 
 export default function Landing() {
   return (
-    <div className="bg-page text-ink">
-      <Navbar />
-      <main id="main">
-        <Hero />
-        <Pipeline />
-        <Suspense fallback={<div className="h-screen" aria-hidden="true" />}>
-          <AgentStory />
-        </Suspense>
-        <Control />
+    <div className="site">
+      <a className="site-skip" href="#main">Skip to content</a>
 
-        <section className="border-t border-line px-6 py-20 sm:py-28">
-          <Reveal className="mx-auto max-w-2xl text-center">
-            <h2 className="text-3xl font-semibold tracking-tight text-ink sm:text-4xl">Ready to put your bills on autopilot?</h2>
-            <p className="mt-3 text-ink-2">Create a free account and add your billers in a couple of minutes.</p>
-            <Link to="/login?mode=signup" className={`${buttonClasses({ size: 'lg' })} mt-8`}>
-              Create Free Account
-              <ArrowRight aria-hidden="true" className="h-4 w-4" />
+      <header className="site-head">
+        <div className="site-wrap site-head-row">
+          <Link to="/app" className="site-logo">Bolo<span>Bill</span></Link>
+          <Link to="/app" className="site-cta">
+            <Mic size={19} aria-hidden="true" />
+            Bolkar dekhiye
+          </Link>
+        </div>
+      </header>
+
+      <main id="main">
+        <section className="site-hero">
+          <div className="site-wrap site-hero-grid">
+            <div>
+              <h1 className="site-h1">
+                Bill bharne ke liye<br />bas <em>boliye</em>.
+              </h1>
+              <p className="site-lede">
+                A voice assistant for paying household bills in India — built for
+                parents and grandparents who find apps hard, and for anyone who has
+                ever been sent a fake "your power will be cut tonight" message.
+              </p>
+
+              <div className="site-hero-actions">
+                <Link to="/app" className="site-cta site-cta--big">
+                  <Mic size={24} aria-hidden="true" />
+                  Abhi bolkar dekhiye
+                </Link>
+              </div>
+              <p className="site-hero-note">
+                Opens the working prototype. No sign-up, no app to install.
+              </p>
+            </div>
+
+            {/* The product, doing the thing it does. */}
+            <div className="site-demo">
+              <p className="site-demo-q">
+                <b aria-hidden="true">❝</b>
+                <span>Bijli ka bill kitna aaya hai?</span>
+              </p>
+              <p className="site-demo-a">
+                Bijli ka bill baarah sau chaalees rupaye hai, 5 December tak.
+                Pichhle mahine se ek sau paintees rupaye zyada hai.
+              </p>
+              <span className="site-demo-amount">₹1,240</span>
+              <p className="site-demo-foot">
+                <BadgeCheck size={19} aria-hidden="true" />
+                VM-MSEDCL se aaya — asli biller
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section className="site-section">
+          <div className="site-wrap">
+            <h2 className="site-h2">Aaj kya hota hai</h2>
+            <p className="site-sub">
+              Four or five bills arrive every month. For millions of households,
+              paying them still costs a day.
+            </p>
+
+            <ul className="site-facts">
+              <li className="site-fact">
+                <p>Line mein khade rehna padta hai.</p>
+                <small>
+                  A trip to the electricity office, a morning in a queue, or a fee
+                  at a cyber café to have someone else tap the buttons.
+                </small>
+              </li>
+              <li className="site-fact">
+                <p>Beta ya beti ka intezaar.</p>
+                <small>
+                  Waiting for a son or daughter to visit, or to find time on a call.
+                  A missed date means a late fee, then a disconnection notice.
+                </small>
+              </li>
+              <li className="site-fact">
+                <p>Aur farzi message ka darr.</p>
+                <small>
+                  "Your electricity will be disconnected tonight. Pay ₹4,999 now at
+                  this link." There is no easy way to tell whether it is real.
+                </small>
+              </li>
+            </ul>
+          </div>
+        </section>
+
+        <section className="site-section site-section--tint">
+          <div className="site-wrap">
+            <h2 className="site-h2">Kaise chalta hai</h2>
+            <p className="site-sub">
+              Four steps, and only one of them asks anything of you.
+            </p>
+
+            <ol className="site-steps">
+              {STEPS.map((step) => (
+                <li className="site-step" key={step.title}>
+                  <div>
+                    <h3>{step.title}</h3>
+                    <p>{step.body}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+
+        <section className="site-scam">
+          <div className="site-wrap">
+            <h2 className="site-h2">Farzi bill? Paisa jaane se pehle ruk jaata hai.</h2>
+            <p className="site-sub">
+              Under India's messaging rules a utility cannot text you from a mobile
+              number — it must use a registered header like VM-MSEDCL, and
+              registering one means owning the brand. On a phone's own SMS screen
+              these two look identical. Here they do not.
+            </p>
+
+            <div className="site-compare">
+              <div className="site-sms">
+                <span className="site-sms-from site-sms-from--ok">
+                  <BadgeCheck size={16} aria-hidden="true" />
+                  VM-MSEDCL
+                </span>
+                <p>
+                  MSEDCL: Your electricity bill for this month is Rs. 1240.00. Due
+                  date 5 December. Consumer No 5012334477. Units consumed 212.
+                </p>
+                <p className="site-sms-verdict site-sms-verdict--ok">
+                  <ShieldCheck size={19} aria-hidden="true" />
+                  Registered header, amount confirmed with the biller. Safe to pay.
+                </p>
+              </div>
+
+              <div className="site-sms">
+                <span className="site-sms-from site-sms-from--bad">
+                  <AlertTriangle size={16} aria-hidden="true" />
+                  +91 98XXXXXX21
+                </span>
+                <p>
+                  Dear Consumer, your electricity will be disconnected tonight at
+                  9:30 pm. Pay Rs 4999 immediately at http://msedcl-billdesk.xyz/pay
+                  to avoid disconnection.
+                </p>
+                <p className="site-sms-verdict site-sms-verdict--bad">
+                  <AlertTriangle size={19} aria-hidden="true" />
+                  Blocked, not queried. "Yeh message asli biller se nahi lagta."
+                </p>
+              </div>
+            </div>
+
+            <p className="site-scam-source">
+              BoloBill refuses this outright instead of asking. Asking an
+              eighty-year-old "this looks fake, pay anyway?" at nine at night, right
+              after a message threatening to cut their power, is exactly the moment
+              the scam was built for. Mumbai police found one such ring had taken
+              about ₹1.06 crore from 80 power consumers.{' '}
+              <a
+                href="https://www.freepressjournal.in/amp/mumbai/cyber-fraudsters-dupe-80-power-consumers-in-mumbai-of-rs-1-crore-one-held"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Free Press Journal
+              </a>
+            </p>
+          </div>
+        </section>
+
+        <section className="site-section">
+          <div className="site-wrap site-narrow">
+            <h2 className="site-h2">Kiske liye</h2>
+            <div className="site-stat">
+              <span className="site-stat-figure">14.9 crore</span>
+              <p>
+                people in India were aged 60 or over in 2022, alongside many more
+                rural and first-time smartphone users who avoid payment apps
+                entirely.
+              </p>
+              <small>
+                UNFPA India Ageing Report 2023 (149 million, July 2022). Our first
+                users are older adults who already own an Android phone but still
+                pay in queues — and the families who handle those bills from
+                another city.
+              </small>
+            </div>
+          </div>
+        </section>
+
+        <section className="site-close">
+          <div className="site-wrap">
+            <h2 className="site-h2">Ek baar bolkar dekhiye.</h2>
+            <p>
+              The prototype runs with a seeded household: three real bills, one
+              re-sent duplicate, and one scam message already waiting.
+            </p>
+            <Link to="/app" className="site-cta site-cta--big">
+              <Mic size={24} aria-hidden="true" />
+              Abhi shuru kijiye
             </Link>
-          </Reveal>
+          </div>
         </section>
       </main>
 
-      <footer className="border-t border-line px-6 py-8">
-        <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-3 text-sm text-ink-3 sm:flex-row">
-          <span className="flex items-center gap-2">
-            <LogoMark className="h-5 w-5" />
-            <span translate="no" className="font-medium text-ink-2">
-              BoloBill
-            </span>
-          </span>
-          <p>Household bill management with AI-assisted approvals</p>
+      <footer className="site-foot">
+        <div className="site-wrap site-foot-row">
+          <span>BoloBill — a voice-first bill assistant. Prototype.</span>
+          <span>Payments are simulated. No real money moves.</span>
         </div>
       </footer>
     </div>

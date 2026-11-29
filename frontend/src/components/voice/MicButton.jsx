@@ -1,55 +1,63 @@
-import { Mic, Square, Volume2 } from 'lucide-react';
+import { Ear, Mic, Square, Volume2 } from 'lucide-react';
 
 // The only control most users will ever touch.
 //
-// It is deliberately enormous. Our users have reduced fine motor control and
-// often poor near vision; a 48px tap target designed for a 25-year-old is a
-// missed tap for them, and a missed tap on a payment screen is frightening.
-// 112px, high contrast, with the state said in words underneath rather than
-// signalled only by colour.
+// 128px, because a 48px target designed for a 25-year-old is a missed tap
+// for someone with a tremor — and a missed tap on a payment screen is
+// frightening rather than merely annoying.
+//
+// The state is said in words underneath, not signalled by colour alone.
+// Three of our users' most likely conditions (cataract, glaucoma, simple
+// age) all cost colour discrimination before they cost reading.
+
+const STATES = {
+  speaking: {
+    icon: Volume2,
+    label: 'BoloBill bol raha hai',
+    aria: 'BoloBill is speaking',
+  },
+  listening: {
+    icon: Square,
+    label: 'Sun rahe hain — rokne ke liye dabaiye',
+    aria: 'Listening. Press to stop.',
+  },
+  idle: {
+    icon: Mic,
+    label: 'Bolne ke liye mic dabaiye',
+    aria: 'Press to speak',
+  },
+  blocked: {
+    icon: Ear,
+    label: 'Mic is browser mein nahi chalta',
+    aria: 'Microphone unavailable in this browser',
+  },
+};
 
 export default function MicButton({ listening, speaking, disabled, onStart, onStop }) {
-  const active = listening;
-
-  const label = speaking
-    ? 'BoloBill bol raha hai'
-    : listening
-      ? 'Sun raha hoon — bolna band karne ke liye dabaiye'
-      : 'Bolne ke liye mic dabaiye';
+  const key = disabled ? 'blocked' : speaking ? 'speaking' : listening ? 'listening' : 'idle';
+  const { icon: Icon, label, aria } = STATES[key];
 
   return (
-    <div className="flex flex-col items-center gap-3">
+    <>
       <button
         type="button"
-        onClick={active ? onStop : onStart}
+        className="bolo-mic"
+        data-state={key}
+        onClick={listening ? onStop : onStart}
         disabled={disabled}
-        aria-label={active ? 'Stop listening' : 'Start speaking'}
-        aria-pressed={active}
-        className={[
-          'relative flex h-28 w-28 items-center justify-center rounded-full',
-          'transition-transform duration-150 active:scale-95',
-          'focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-accent',
-          'disabled:cursor-not-allowed disabled:opacity-50',
-          active
-            ? 'bg-[var(--bad)] text-white shadow-[0_0_0_10px_var(--bad-soft)]'
-            : 'bg-accent text-[var(--on-accent)] shadow-[0_8px_24px_rgba(42,120,214,0.35)]',
-        ].join(' ')}
+        aria-label={aria}
+        aria-pressed={listening}
       >
-        {/* The pulse is purely decorative, and stops for anyone who has asked
-            the system to reduce motion. */}
-        {active && (
-          <span className="absolute inset-0 animate-ping rounded-full bg-[var(--bad)] opacity-30 motion-reduce:hidden" />
-        )}
-        {speaking
-          ? <Volume2 size={52} strokeWidth={2} aria-hidden="true" />
-          : active
-            ? <Square size={44} strokeWidth={2.5} fill="currentColor" aria-hidden="true" />
-            : <Mic size={52} strokeWidth={2} aria-hidden="true" />}
+        {listening && <span className="bolo-mic-ring" aria-hidden="true" />}
+        <Icon
+          size={listening ? 48 : 58}
+          strokeWidth={listening ? 2.5 : 1.9}
+          fill={listening ? 'currentColor' : 'none'}
+          aria-hidden="true"
+        />
       </button>
 
-      <p className="max-w-[22rem] text-center text-xl font-medium text-ink-2" aria-live="polite">
-        {label}
-      </p>
-    </div>
+      <p className="bolo-mic-label" aria-live="polite">{label}</p>
+    </>
   );
 }
