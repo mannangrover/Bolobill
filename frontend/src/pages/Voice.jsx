@@ -1,11 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertTriangle, HelpCircle, ListChecks, Mic, Receipt, Wallet } from 'lucide-react';
+import {
+  AlertTriangle, HelpCircle, IndianRupee, ListChecks,
+  Mic, Receipt, Settings, Wallet,
+} from 'lucide-react';
 import { useSpeech } from '../hooks/useSpeech';
 import MicButton from '../components/voice/MicButton';
-import { Said, Heard } from '../components/voice/Utterance';
+import { Said, Heard, ReceiptCard } from '../components/voice/Utterance';
 import PinPad from '../components/voice/PinPad';
 import InboxList from '../components/voice/InboxList';
 import LanguageSwitch from '../components/voice/LanguageSwitch';
+import MoneyTab from '../components/voice/MoneyTab';
+import SettingsTab from '../components/voice/SettingsTab';
 
 // The product.
 //
@@ -18,8 +23,10 @@ import LanguageSwitch from '../components/voice/LanguageSwitch';
 // the audit trail records cannot drift apart.
 
 const TABS = [
-  { id: 'talk', label: 'Baat kijiye', icon: Mic },
+  { id: 'talk', label: 'Boliye', icon: Mic },
   { id: 'bills', label: 'Bills', icon: Receipt },
+  { id: 'money', label: 'Kharche', icon: IndianRupee },
+  { id: 'settings', label: 'Settings', icon: Settings },
 ];
 
 let messageKey = 0;
@@ -146,6 +153,9 @@ export default function Voice() {
       english: say.english,
       amount: reply.data?.message?.amount ?? reply.amount,
       tone,
+      // A payment that leaves no record the user can look at is not
+      // finished. The receipt stays in the thread.
+      receipt: reply.receipt,
     });
     speak(say.spoken, { lang: say.speech_lang || 'hi-IN' });
 
@@ -396,13 +406,15 @@ export default function Voice() {
                 message.from === 'user' ? (
                   <Heard key={message.key} text={message.text} />
                 ) : (
-                  <Said
-                    key={message.key}
-                    text={message.text}
-                    english={message.english}
-                    amount={message.amount}
-                    tone={message.tone}
-                  />
+                  <div key={message.key}>
+                    <Said
+                      text={message.text}
+                      english={message.english}
+                      amount={message.amount}
+                      tone={message.tone}
+                    />
+                    <ReceiptCard receipt={message.receipt} />
+                  </div>
                 )
               )}
               <div ref={transcriptEndRef} />
@@ -438,13 +450,21 @@ export default function Voice() {
               </div>
             )}
           </>
-        ) : (
+        ) : tab === 'bills' ? (
           <InboxList
             messages={inbox}
             onPay={(message) => {
               setTab('talk');
               sendPhrase(`${message.biller_name || ''} ka bill bhar do`);
             }}
+          />
+        ) : tab === 'money' ? (
+          <MoneyTab onApproved={() => { refreshInbox(); refreshAccount(); }} />
+        ) : (
+          <SettingsTab
+            langMode={langMode}
+            onLangChange={setLangMode}
+            serverTranscription={serverTranscription}
           />
         )}
       </main>

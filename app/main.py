@@ -12,6 +12,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from app.api.routes.approvals import router as approvals_router
 from app.api.routes.auth import router as auth_router
 from app.api.routes.bills import router as bills_router
+from app.api.routes.household import router as household_router
 from app.api.routes.lookup import router as lookup_router
 from app.api.routes.profile import router as profile_router
 from app.api.routes.recurring import router as recurring_router
@@ -66,6 +67,7 @@ app.include_router(approvals_router)
 app.include_router(recurring_router)
 app.include_router(profile_router)
 app.include_router(voice_router)
+app.include_router(household_router)
 
 # The React frontend (built with `npm run build` in frontend/, output here).
 # SPAStaticFiles falls back to index.html for unknown paths so React Router's

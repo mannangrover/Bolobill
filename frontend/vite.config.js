@@ -22,6 +22,7 @@ export default defineConfig({
       '/profile': API_TARGET,
       '/billers': API_TARGET,
       '/voice': API_TARGET,
+      '/household': API_TARGET,
     },
   },
 })

@@ -326,7 +326,25 @@ def _spoken_outcome(submission, parsed, user: User, message: SmsMessage) -> dict
     }
 
     if graph.final_bill_status == BillStatus.PAID.value:
-        return {**base, "action": "paid", "say": speech.payment_done(amount).to_dict()}
+        # The receipt is the proof. It carries the reference the family view
+        # and the audit trail are keyed on, so "why did this get paid?" has
+        # an answer the user can hold on to rather than a spoken sentence
+        # that is gone the moment it finishes.
+        return {
+            **base,
+            "action": "paid",
+            "say": speech.payment_done(amount).to_dict(),
+            "receipt": {
+                "reference": str(submission.bill.correlation_id)[:8].upper(),
+                "biller_name": parsed.biller_name,
+                "biller_label": en,
+                "amount": amount,
+                "paid_at": datetime.now(timezone.utc).isoformat(),
+                "account_hint": parsed.account_hint,
+                "sender_id": message.sender_id,
+                "checks_passed": reasons,
+            },
+        }
 
     if graph.policy_decision == "BLOCK_PAYMENT":
         reason_text = reasons[0] if reasons else None

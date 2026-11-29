@@ -41,3 +41,43 @@ export function Heard({ text }) {
     </p>
   );
 }
+
+
+export function ReceiptCard({ receipt }) {
+  if (!receipt) return null;
+  const paidAt = receipt.paid_at ? new Date(receipt.paid_at) : null;
+
+  return (
+    <div className="bolo-receipt">
+      <p className="bolo-receipt-head">Rasid / Receipt</p>
+      <dl>
+        <dt>Kisko</dt>
+        <dd>{receipt.biller_label || receipt.biller_name}</dd>
+
+        <dt>Kitna</dt>
+        <dd>₹{Number(receipt.amount || 0).toLocaleString('en-IN')}</dd>
+
+        {paidAt && (
+          <>
+            <dt>Kab</dt>
+            <dd>
+              {paidAt.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
+              {', '}
+              {paidAt.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}
+            </dd>
+          </>
+        )}
+
+        <dt>Reference</dt>
+        <dd>{receipt.reference}</dd>
+
+        {receipt.sender_id && (
+          <>
+            <dt>Bill aaya</dt>
+            <dd>{receipt.sender_id}</dd>
+          </>
+        )}
+      </dl>
+    </div>
+  );
+}

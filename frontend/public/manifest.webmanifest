@@ -1,0 +1,32 @@
+{
+  "name": "BoloBill — bolkar bill bhariye",
+  "short_name": "BoloBill",
+  "description": "Pay household bills by speaking, in Hindi or English. Checks every bill for scams before any money moves.",
+  "start_url": "/ui/app",
+  "scope": "/ui/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0e3b2e",
+  "theme_color": "#0e3b2e",
+  "lang": "hi-IN",
+  "dir": "ltr",
+  "categories": ["finance", "utilities"],
+  "icons": [
+    { "src": "/ui/icon-192.svg", "sizes": "192x192", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/ui/maskable-512.svg", "sizes": "512x512", "type": "image/svg+xml", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    {
+      "name": "Bill suno",
+      "short_name": "Bill suno",
+      "description": "Hear what is due",
+      "url": "/ui/app?say=bill+suno"
+    },
+    {
+      "name": "Bills",
+      "short_name": "Bills",
+      "description": "See every message and bill",
+      "url": "/ui/app?tab=bills"
+    }
+  ]
+}

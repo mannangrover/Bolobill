@@ -1,9 +1,18 @@
-// Flat brand mark — a single accent tile with an "F". No gradient, no glow.
+// The mark is a voice level meter, not a letter.
+//
+// Three rising bars say "this listens" at any size, including the 16px
+// favicon where a letterform turns to mush. It also sidesteps the problem
+// that "B" means nothing to a user who does not read Latin script — the
+// bars are the one piece of our branding that is legible to everybody.
 export function LogoMark({ className = 'h-8 w-8' }) {
   return (
     <svg viewBox="0 0 32 32" aria-hidden="true" className={`flex-none ${className}`}>
       <rect width="32" height="32" rx="8" className="fill-accent" />
-      <path d="M10 8h13v4h-8.5v3.5H22v4h-7.5V24H10z" fill="#ffffff" />
+      <g fill="#ffffff">
+        <rect x="8" y="13" width="4" height="6" rx="2" />
+        <rect x="14" y="8" width="4" height="16" rx="2" />
+        <rect x="20" y="11" width="4" height="10" rx="2" />
+      </g>
     </svg>
   );
 }

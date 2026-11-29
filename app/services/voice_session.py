@@ -50,6 +50,11 @@ BILLER_SPEECH = {
 # Below this balance after paying, we warn before going ahead.
 BALANCE_BUFFER = 1000.00
 
+# A bill due within this many days is called out when the app opens.
+# Longer than this and a daily reminder becomes noise, which is how
+# people learn to ignore the one that mattered.
+REMINDER_WINDOW_DAYS = 3
+
 
 @dataclass
 class VoiceReply:
@@ -191,6 +196,8 @@ async def greet(db: AsyncSession, user: User) -> VoiceReply:
     # user is told how many bills they have, not how many texts arrived.
     counted_billers: set[str] = set()
     blocked_count = 0
+    due_soon: list[dict] = []
+    overdue: list[dict] = []
 
     for message in messages:
         parsed = parse_sms(message.body)
@@ -217,6 +224,27 @@ async def greet(db: AsyncSession, user: User) -> VoiceReply:
             continue
         counted_billers.add(parsed.biller_name)
 
+        if parsed.due_date is not None:
+            days_left = (parsed.due_date - date.today()).days
+            if 0 <= days_left <= REMINDER_WINDOW_DAYS:
+                hi, roman, en = biller_words(parsed.biller_name)
+                due_soon.append({
+                    "biller_name": parsed.biller_name,
+                    "biller_label": en,
+                    "amount": parsed.amount,
+                    "due_date": parsed.due_date.isoformat(),
+                    "days_left": days_left,
+                })
+            elif days_left < 0:
+                hi, roman, en = biller_words(parsed.biller_name)
+                overdue.append({
+                    "biller_name": parsed.biller_name,
+                    "biller_label": en,
+                    "amount": parsed.amount,
+                    "due_date": parsed.due_date.isoformat(),
+                    "days_late": -days_left,
+                })
+
         if first_bill is None and parsed.biller_name:
             hi, roman, en = biller_words(parsed.biller_name)
             first_bill = {
@@ -233,13 +261,24 @@ async def greet(db: AsyncSession, user: User) -> VoiceReply:
             }
 
     genuine_count = len(counted_billers)
+    due_soon.sort(key=lambda b: b["days_left"])
+
+    # The most urgent bill is mentioned in the opening line, so the reminder
+    # is heard rather than waiting to be noticed on a banner.
+    reminder = None
+    if due_soon:
+        soonest = due_soon[0]
+        hi, roman, en = biller_words(soonest["biller_name"])
+        reminder = speech.due_soon_line(hi, roman, en, soonest["days_left"])
 
     return VoiceReply(
-        utterance=speech.greeting(genuine_count, first_bill),
+        utterance=speech.join(speech.greeting(genuine_count, first_bill), reminder),
         data={
             "inbox": cards,
             "pending_count": genuine_count,
             "blocked_count": blocked_count,
+            "due_soon": sorted(due_soon, key=lambda b: b["days_left"]),
+            "overdue": overdue,
         },
         intent="GREETING",
     )

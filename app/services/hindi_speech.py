@@ -316,3 +316,40 @@ def not_understood() -> Utterance:
         display="Maaf kijiye, samajh nahi aaya. Aap bill sun sakte hain, bill bhar sakte hain, ya madad maang sakte hain.",
         english="Sorry, I did not understand. You can hear a bill, pay a bill, or ask for help.",
     )
+
+
+def due_soon_line(biller_hi: str, biller_roman: str, biller_en: str,
+                  days_left: int) -> Utterance:
+    """Urgency, said plainly.
+
+    "Due on the fifth" is a fact; "only two days left" is a reason to act.
+    Our users are not missing due dates because they do not know the date —
+    they are missing them because nothing tells them time is short."""
+    if days_left <= 0:
+        return Utterance(
+            spoken=f"ध्यान दीजिए, {biller_hi} का बिल आज आखिरी दिन है।",
+            display=f"Dhyan dijiye, {biller_roman} ka bill aaj aakhiri din hai.",
+            english=f"The {biller_en} bill is due today.",
+        )
+    if days_left == 1:
+        return Utterance(
+            spoken=f"{biller_hi} का बिल कल तक भरना है।",
+            display=f"{biller_roman} ka bill kal tak bharna hai.",
+            english=f"The {biller_en} bill is due tomorrow.",
+        )
+    return Utterance(
+        spoken=f"{biller_hi} का बिल सिर्फ {_under_hundred(days_left, True)} दिन में भरना है।",
+        display=f"{biller_roman} ka bill sirf {_under_hundred(days_left, False)} din mein bharna hai.",
+        english=f"The {biller_en} bill is due in {days_left} days.",
+    )
+
+
+def join(first: Utterance, second: Utterance | None) -> Utterance:
+    """Two sentences said as one turn."""
+    if second is None:
+        return first
+    return Utterance(
+        spoken=f"{first.spoken} {second.spoken}".strip(),
+        display=f"{first.display} {second.display}".strip(),
+        english=f"{first.english} {second.english}".strip(),
+    )
