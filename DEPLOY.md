@@ -90,7 +90,7 @@ it empty and the boot sequence skips the wait.
 | `SECURE_COOKIES` | on HTTPS | `true` marks the session cookie HTTPS-only |
 | `GROQ_API_KEY` | no | enables Whisper transcription and LLM proposals |
 | `GROQ_API_KEY_BACKUP` | no | tried when the first key is revoked or rate-limited |
-| `GROQ_MODEL` | no | `llama-3.3-70b-versatile` |
+| `GROQ_MODEL` | no | `openai/gpt-oss-120b` |
 | `GROQ_WHISPER_MODEL` | no | `whisper-large-v3` |
 | `DB_HOST` | no | set only to wait for a sibling database container |
 | `LANGGRAPH_CHECKPOINT_SCHEMA` | no | `langgraph` |

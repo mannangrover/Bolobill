@@ -25,7 +25,11 @@ class Settings(BaseSettings):
     # A second key, tried only when the first is revoked, rate-limited or
     # lacks access to the model. See app/services/groq_client.py.
     groq_api_key_backup: str | None = None
-    groq_model: str = "llama-3.3-70b-versatile"
+    # Groq retires models on a schedule, and a retired name fails as a 404
+    # that the LLM fallback swallows — the product keeps working on rules and
+    # nothing looks wrong from outside. If the second-pass parser goes quiet,
+    # check this name against console.groq.com/docs/models first.
+    groq_model: str = "openai/gpt-oss-120b"
 
     # Used to sign the login session cookie. Change this in production.
     session_secret_key: str = "dev-only-insecure-secret-change-me"
