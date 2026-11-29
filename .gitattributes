@@ -1,0 +1,7 @@
+# Shell scripts and the Dockerfile run inside a Linux container. A CRLF
+# checkout on Windows turns the shebang into "#!/usr/bin/env bash\r", which
+# the container cannot execute, so these stay LF whatever the local setting.
+*.sh text eol=lf
+Dockerfile text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
