@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BoloBill — pitch deck</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  /* The deck uses the product's own palette, for the plain reason that a deck
+     which looks like the thing it is describing is easier to trust.
+
+     Bottle green and marigold, no blue carrying meaning: ageing eyes lose
+     sensitivity to blue first, so the product never encodes a decision in it,
+     and neither does this. */
+  :root {
+    --ink:      #11241d;
+    --green:    #0e3b2e;
+    --green-mid:#1c5544;
+    --marigold: #c25e00;
+    --paper:    #faf7f0;
+    --rule:     #d9d2c2;
+    --muted:    #5b6b63;
+    --danger:   #9b1c1c;
+  }
+
+  @page { size: 297mm 167mm; margin: 0; }
+
+  * { box-sizing: border-box; }
+
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+  body {
+    margin: 0;
+    font-family: Mukta, "Segoe UI", system-ui, sans-serif;
+    color: var(--ink);
+    background: #8b8b8b;
+    font-size: 15px;
+    line-height: 1.5;
+  }
+
+  .slide {
+    width: 297mm;
+    height: 167mm;
+    padding: 15mm 18mm 12mm;
+    background: var(--paper);
+    position: relative;
+    overflow: hidden;
+    page-break-after: always;
+    break-after: page;
+    display: flex;
+    flex-direction: column;
+  }
+  .slide:last-child { page-break-after: auto; break-after: auto; }
+
+  @media screen { .slide { margin: 0 auto 10px; } }
+
+  .slide--dark { background: var(--green); color: var(--paper); }
+  .slide--dark .kicker { color: #e8b887; }
+  .slide--dark h2 { color: var(--paper); }
+  .slide--dark .num { color: rgba(250,247,240,.35); }
+
+  .num {
+    position: absolute; right: 12mm; bottom: 8mm;
+    font-size: 12px; font-weight: 600; color: var(--muted);
+    letter-spacing: .02em;
+  }
+
+  .kicker {
+    font-size: 13px; font-weight: 700; color: var(--marigold);
+    margin: 0 0 6px;
+  }
+
+  h1 { font-size: 62px; line-height: 1.02; font-weight: 800; margin: 0 0 14px; letter-spacing: -.02em; }
+  h2 { font-size: 34px; line-height: 1.12; font-weight: 700; margin: 0 0 14px; letter-spacing: -.01em; max-width: 24ch; }
+  h3 { font-size: 17px; font-weight: 700; margin: 0 0 4px; }
+
+  p { margin: 0 0 11px; max-width: 72ch; }
+  .lede { font-size: 20px; line-height: 1.42; max-width: 60ch; }
+  .muted { color: var(--muted); }
+  .small { font-size: 13px; line-height: 1.45; }
+
+  strong { font-weight: 700; }
+  em { font-style: italic; }
+
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10mm; flex: 1; min-height: 0; }
+  .cols--3 { grid-template-columns: repeat(3, 1fr); gap: 7mm; }
+  .cols--wide { grid-template-columns: 1.15fr 1fr; }
+
+  table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+  th {
+    text-align: left; font-weight: 700; padding: 6px 10px 6px 0;
+    border-bottom: 2px solid var(--ink); vertical-align: bottom;
+  }
+  td { padding: 7px 10px 7px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  tr:last-child td { border-bottom: none; }
+
+  .stat { font-size: 50px; font-weight: 800; line-height: 1; letter-spacing: -.02em; color: var(--green); }
+  .slide--dark .stat { color: #f5c98b; }
+  .stat-label { font-size: 14px; margin-top: 6px; }
+
+  .sms {
+    border: 1px solid var(--rule); background: #fff; border-radius: 10px;
+    padding: 11px 13px; font-size: 13px; line-height: 1.45;
+  }
+  .sms-from { font-weight: 700; font-size: 12px; display: block; margin-bottom: 5px; }
+  .sms--ok .sms-from { color: var(--green-mid); }
+  .sms--bad { border-color: #e2b4b4; background: #fdf5f5; }
+  .sms--bad .sms-from { color: var(--danger); }
+  .verdict { font-weight: 700; font-size: 13px; margin-top: 8px; display: block; }
+  .verdict--ok { color: var(--green-mid); }
+  .verdict--bad { color: var(--danger); }
+
+  .quote {
+    font-size: 26px; line-height: 1.3; font-weight: 600;
+    border-left: 4px solid var(--marigold); padding-left: 16px; max-width: 32ch;
+  }
+
+  pre {
+    font-family: "Cascadia Mono", Consolas, monospace;
+    font-size: 11.5px; line-height: 1.45; margin: 0;
+    white-space: pre; color: var(--ink);
+  }
+  .slide--dark pre { color: var(--paper); }
+
+  .box { border: 1px solid var(--rule); border-radius: 10px; padding: 11px 13px; background: #fff; }
+  .box--flag { border-color: #e0c08a; background: #fdf8ee; }
+
+  ul { margin: 0 0 11px; padding-left: 18px; }
+  li { margin-bottom: 6px; max-width: 64ch; }
+
+  .foot {
+    margin-top: auto; padding-top: 9px; border-top: 1px solid var(--rule);
+    font-size: 12px; color: var(--muted); max-width: 95ch;
+  }
+  .slide--dark .foot { border-color: rgba(250,247,240,.25); color: rgba(250,247,240,.75); }
+
+  .logo { font-size: 26px; font-weight: 800; letter-spacing: -.01em; }
+  .logo span { color: var(--marigold); }
+</style>
+</head>
+<body>
+
+<!-- 1 ─────────────────────────────────────────────────────────── -->
+<section class="slide slide--dark">
+  <div class="logo" style="margin-bottom:auto">Bolo<span>Bill</span></div>
+  <h1>Bill bharne ke liye<br>bas <span style="color:#f0a04b">boliye</span>.</h1>
+  <p class="lede" style="max-width:52ch">A voice-first bill assistant for the 149 million Indians over 60 — and the one thing a voice assistant must do before it pays anything: work out whether the bill is real.</p>
+  <div class="foot">
+    Razorpay AI Buildathon, Round 2 &nbsp;·&nbsp; Live: bolobill-oxdz.onrender.com &nbsp;·&nbsp; Code: github.com/mannangrover/Bolobill
+  </div>
+</section>
+
+<!-- 2 ─────────────────────────────────────────────────────────── -->
+<section class="slide">
+  <p class="kicker">The problem, part one</p>
+  <h2>Four bills a month, and no way to pay them alone.</h2>
+  <div class="cols cols--wide">
+    <div>
+      <p>Electricity, mobile, gas, water. Every month, the same four or five. For a 68-year-old in Nashik, paying them means a trip to the service centre, a queue, a cyber-café that charges ₹20 a bill — or waiting for a son or daughter to visit.</p>
+      <p>Miss the date and there is a late fee, then a disconnection notice, then a reconnection charge that costs more than the bill did.</p>
+      <p><strong>The apps exist. They are not usable.</strong> A payment app assumes you can read English menus, recognise an icon of a lightning bolt as electricity, find a consumer number on a paper bill, and understand that a PIN screen is safe while a link in an SMS is not. Each assumption is reasonable on its own. Stacked, they exclude the person who needs the app most.</p>
+      <p>So the bills get paid by someone else. Which means <strong>sharing a PIN with a relative</strong>, and losing any independent view of your own money.</p>
+    </div>
+    <div style="display:flex;flex-direction:column;justify-content:center">
+      <div class="quote">“Beta, bijli ka bill bhar dena — aur woh gas waala bhi dekh lena.”</div>
+      <p class="small muted" style="margin-top:14px;max-width:34ch">The monthly phone call that this product is trying to make unnecessary — not by teaching an 80-year-old a new interface, but by removing the interface.</p>
+    </div>
+  </div>
+  <div class="num">2</div>
+</section>
+
+<!-- 3 ─────────────────────────────────────────────────────────── -->
+<section class="slide">
+  <p class="kicker">The problem, part two</p>
+  <h2>The same people are the ones fraudsters aim at.</h2>
+  <p style="max-width:88ch">These two messages arrived on the same handset. On a phone's own SMS screen they look identical — same list, same font, same weight. One is a bill. One is a crime.</p>
+  <div class="cols" style="flex:0;margin:6px 0 12px">
+    <div class="sms sms--ok">
+      <span class="sms-from">VM-MSEDCL</span>
+      MSEDCL: Your electricity bill for this month is Rs. 1240.00. Due date 5 December. Consumer No 5012334477. Units consumed 212.
+      <span class="verdict verdict--ok">Registered DLT header · amount agrees with the biller · no link</span>
+    </div>
+    <div class="sms sms--bad">
+      <span class="sms-from">+91 98XXXXXX21</span>
+      Dear Consumer, your electricity will be disconnected tonight at 9:30 pm. Pay Rs 4999 immediately at http://msedcl-billdesk.xyz/pay to avoid disconnection.
+      <span class="verdict verdict--bad">Personal number · threat + deadline · payment link</span>
+    </div>
+  </div>
+  <p style="max-width:88ch">Mumbai police traced one such ring that took <strong>about ₹1.06 crore from 80 power consumers</strong>. The message works because it arrives at night, it is frightening, and the victim has no way to check. Asking a relative takes until morning. By then the "deadline" has passed.</p>
+  <div class="foot">Source: Free Press Journal, “Cyber fraudsters dupe 80 power consumers in Mumbai of ₹1 crore, one held”.</div>
+  <div class="num">3</div>
+</section>
+
+<!-- 4 ─────────────────────────────────────────────────────────── -->
+<section class="slide slide--dark">
+  <p class="kicker">The solution</p>
+  <h2 style="max-width:30ch">You speak. It checks. Then it pays — or refuses, and says why.</h2>
+  <div class="cols cols--3" style="flex:0;margin-top:10px">
+    <div>
+      <h3 style="color:#f0a04b">Speak, in your own language</h3>
+      <p class="small">“Bijli ka bill kitna hai?” in Hindi, Hinglish or English — detected from how you speak, not set in a menu. It answers in the same language, out loud, in a slowed Hindi voice.</p>
+    </div>
+    <div>
+      <h3 style="color:#f0a04b">Amounts said the way people say them</h3>
+      <p class="small">₹1,240 is spoken <em>“baarah sau chaalees rupaye”</em>, not “one thousand two hundred forty”. A number the listener has to decode is a number they have to take on trust.</p>
+    </div>
+    <div>
+      <h3 style="color:#f0a04b">Six checks before money moves</h3>
+      <p class="small">Sender, biller confirmation, coercive wording, duplicate, anomaly, balance. A voice payment gets no shortcut past any of them.</p>
+    </div>
+  </div>
+  <div style="margin-top:14px;padding-top:12px;border-top:1px solid rgba(250,247,240,.25)">
+    <p style="max-width:86ch">The scam message above is not shown with a warning label next to a pay button. It is <strong>refused outright</strong>, out loud: <em>“Rukiye. Yeh message asli biller se nahi lagta. Pay mat kijiye.”</em> There is no version of that payment the product will help you make.</p>
+  </div>
+  <div class="num">4</div>
+</section>
+
+<!-- 5 ─────────────────────────────────────────────────────────── -->
+<section class="slide">
+  <p class="kicker">How it works</p>
+  <h2>The AI proposes. Plain Python decides.</h2>
+  <div class="cols cols--wide">
+    <div>
+      <pre>  speech  ──►  intent  ──►  ┌────────────────────────────┐
+ (Whisper /    (rules,      │ validate → load context    │
+  browser)      LLM only    │   → VERIFY SENDER          │
+                if unsure)  │   → CONFIRM WITH BILLER    │
+                            │   → duplicate → anomaly    │
+                            │   → LLM proposal           │
+                            │   → POLICY ENGINE          │
+                            │       ├─ allow → pay       │
+                            │       ├─ ask   → interrupt │
+                            │       └─ block → warn      │
+                            └────────────────────────────┘
+                                 every step audited</pre>
+    </div>
+    <div>
+      <p>A language model is very good at reading a messy SMS and explaining it in Hindi. It is the wrong thing to put in charge of moving money — it is non-deterministic, it can be argued with, and it cannot be audited line by line.</p>
+      <p>So models produce <strong>proposals</strong>. A policy engine of ordinary Python, with thresholds you can read in one sitting, makes the actual call. <strong>With no API key at all the system runs rule-based end to end</strong>, and the audit log records which path ran.</p>
+      <p>The pause for consent is a real <code>interrupt()</code> in a LangGraph state machine, checkpointed to Postgres. The conversation can resume on a different device, days later, and still be the same decision — not a fresh prompt pretending to remember.</p>
+    </div>
+  </div>
+  <div class="num">5</div>
+</section>
+
+<!-- 6 ─────────────────────────────────────────────────────────── -->
+<section class="slide">
+  <p class="kicker">How it decides</p>
+  <h2>Six checks — and one deliberate split.</h2>
+  <table>
+    <tr><th style="width:21%">Check</th><th style="width:47%">Question</th><th>Outcome</th></tr>
+    <tr><td><strong>Sender verification</strong></td><td>Did this come from the biller's registered DLT header?</td><td><strong style="color:var(--danger)">Impersonation → blocked</strong></td></tr>
+    <tr><td><strong>Biller confirmation</strong></td><td>Does Bharat BillPay agree the amount is owed?</td><td><strong style="color:var(--danger)">Contradiction → blocked</strong></td></tr>
+    <tr><td><strong>Coercive wording</strong></td><td>Threats, a tonight deadline, a payment link?</td><td><strong style="color:var(--danger)">High score → blocked</strong></td></tr>
+    <tr><td><strong>Duplicate</strong></td><td>Has this bill already been paid this month?</td><td>→ ask</td></tr>
+    <tr><td><strong>Anomaly</strong></td><td>More than 1.5× the rolling average?</td><td>→ ask</td></tr>
+    <tr><td><strong>Balance buffer</strong></td><td>Does enough remain afterwards to live on?</td><td>→ ask</td></tr>
+  </table>
+  <div class="box box--flag" style="margin-top:12px">
+    <p style="margin:0;max-width:92ch"><strong>Blocked and ask are not degrees of the same thing.</strong> Anything merely unusual becomes a question, because the user knows things the system does not. But an impersonated sender is different in kind: there is nothing legitimate to approve. Asking an 80-year-old <em>“this looks fake — pay anyway?”</em> at 9pm, moments after a message threatening to cut their power, is precisely the moment the scam was designed for. A confirm button there is not consent. It is the attack succeeding through our interface.</p>
+  </div>
+  <div class="num">6</div>
+</section>
+
+<!-- 7 ─────────────────────────────────────────────────────────── -->
+<section class="slide">
+  <p class="kicker">Why this works</p>
+  <h2>Sender ID is a signal the fraudster cannot forge.</h2>
+  <div class="cols cols--wide">
+    <div>
+      <p>Under TRAI's DLT rules, a utility <strong>cannot</strong> text you from a mobile number. It must send through a registered header — <code>VM-MSEDCL</code>, <code>JD-JIOINF</code>, <code>VK-MGLBIL</code> — and registering one requires proving you own the brand.</p>
+      <p>That registration is the step a fraudster cannot take. They can copy the wording, the logo, the amount, the consumer number format. They cannot become <code>VM-MSEDCL</code>.</p>
+      <p>Every Indian phone already receives this signal on every message. <strong>No consumer app surfaces it</strong>, because the SMS screen shows sender and body with equal weight and no interpretation.</p>
+      <p>Reading a regulatory artefact that already exists, and acting on it, is cheaper and more reliable than training a model to detect fraudulent prose — and it explains itself in one sentence a 70-year-old can check.</p>
+    </div>
+    <div style="display:flex;flex-direction:column;justify-content:center">
+      <div class="stat">2 letters</div>
+      <p class="stat-label" style="max-width:30ch">An Indian DLT header is a two-character operator prefix and a six-character brand code. Both are registered. Neither is available to someone who does not own the brand.</p>
+      <div class="box" style="margin-top:16px">
+        <p class="small" style="margin:0"><strong>Honest limit:</strong> our header registry is a fixed list, not a synced feed from the DLT registrars. A production build subscribes to it. An unknown header is treated as unverified, never as trusted.</p>
+      </div>
+    </div>
+  </div>
+  <div class="num">7</div>
+</section>
+
+<!-- 8 ─────────────────────────────────────────────────────────── -->
+<section class="slide">
+  <p class="kicker">Designed around failure</p>
+  <h2>Assume it mishears. Build so that costs nothing.</h2>
+  <div class="cols">
+    <div>
+      <h3>Never acts on unclear input</h3>
+      <p class="small">Low confidence asks again, every time. It never guesses between two billers.</p>
+      <h3>Three chances to catch a mistake</h3>
+      <p class="small">It repeats biller and amount, waits for an explicit <em>“haan”</em>, then asks for a PIN — four taps during which the amount stays on screen at full size and walking away is still free.</p>
+      <h3>“Ruko” stops everything</h3>
+      <p class="small">At any point, mid-sentence, mid-payment.</p>
+    </div>
+    <div>
+      <h3>Two failures and we stop making you talk to a wall</h3>
+      <p class="small">Three large buttons appear and do the same jobs by tap. Voice is the interface, not a requirement.</p>
+      <h3>A different number from the bill is a question, not a reconciliation</h3>
+      <p class="small">Say “pay five hundred” against a ₹1,240 bill and it asks which is right, rather than quietly picking one.</p>
+      <h3>A live transcript under the mic</h3>
+      <p class="small">So the user — or a family member on a video call — can see what was actually heard. Misheard words become visible instead of mysterious.</p>
+    </div>
+  </div>
+  <div class="foot">Accessibility is the brief, not a pass at the end: 20px minimum text, a 112px microphone, icons beside every label, state announced in words rather than by colour alone, <code>aria-live</code> on the conversation, visible focus rings, reduced motion honoured, never more than one level deep.</div>
+  <div class="num">8</div>
+</section>
+
+<!-- 9 ─────────────────────────────────────────────────────────── -->
+<section class="slide slide--dark">
+  <p class="kicker">Who this is for</p>
+  <h2>149 million people, and the adult children who currently pay for them.</h2>
+  <div class="cols cols--3" style="flex:0;margin:12px 0">
+    <div>
+      <div class="stat">149M</div>
+      <p class="stat-label">Indians aged 60+ as of July 2022. Projected to roughly double by 2050.<br><span style="opacity:.7">UNFPA India Ageing Report 2023</span></p>
+    </div>
+    <div>
+      <div class="stat">~4–6</div>
+      <p class="stat-label">Recurring household bills per month — electricity, mobile, gas, water, DTH, broadband — that each need paying on a date.</p>
+    </div>
+    <div>
+      <div class="stat">2</div>
+      <p class="stat-label">People involved in every one of those payments today: the person who owes it, and the relative who actually taps.</p>
+    </div>
+  </div>
+  <p style="max-width:92ch"><strong>The buyer and the user are not the same person</strong>, and pretending otherwise is how products in this space fail. The adult child installs it, sets the limits, and is the one who notices it working. The parent uses it daily and must never be made to feel managed. That is why the family view is a tab inside the same app rather than a separate dashboard — one product, two roles, no hidden surveillance screen.</p>
+  <div class="foot">Beyond the 60+ group, the same interface fits first-time smartphone users and low-literacy users of any age. We lead with elderly households because the pain is sharpest, the fraud exposure is highest, and the adult child is a motivated buyer.</div>
+  <div class="num">9</div>
+</section>
+
+<!-- 10 ────────────────────────────────────────────────────────── -->
+<section class="slide">
+  <p class="kicker">Market size</p>
+  <h2>Sized from the bottom up, with the assumptions on the page.</h2>
+  <div class="cols cols--wide">
+    <div>
+      <table>
+        <tr><th style="width:52%">Step</th><th>Figure</th></tr>
+        <tr><td>Indians aged 60+ <span class="muted">(sourced)</span></td><td><strong>149 million</strong></td></tr>
+        <tr><td>In households with a smartphone and a bank account <span class="muted">(assumed 35%)</span></td><td>~52 million</td></tr>
+        <tr><td>Where an adult child already pays the bills <span class="muted">(assumed 60%)</span></td><td>~31 million</td></tr>
+        <tr><td><strong>Serviceable reachable households</strong></td><td><strong>~31 million</strong></td></tr>
+        <tr><td>Realistic 5-year penetration <span class="muted">(assumed 2%)</span></td><td>~620,000 households</td></tr>
+      </table>
+      <div class="box box--flag" style="margin-top:12px">
+        <p class="small" style="margin:0">Only the first line is a sourced figure. The three percentages are <strong>our assumptions, stated so they can be argued with</strong>. We would rather show a defensible chain than a large number with no derivation behind it.</p>
+      </div>
+    </div>
+    <div>
+      <h3>Why the revenue is not in the payment</h3>
+      <p class="small">BBPS bill payment is a low-margin, heavily-regulated rail, and consumer convenience fees on utility bills are capped and unpopular. Building a business on a cut of a ₹1,240 electricity bill is building on sand.</p>
+      <h3>What is actually valuable</h3>
+      <p class="small"><strong>The fraud decision.</strong> A bank, a utility or a wallet already pays for scam losses, for call-centre volume when a customer asks “is this real?”, and for the reputational cost of the answer being wrong. The product monetises the part nobody else has shipped: a verdict on an inbound bill message that a 70-year-old can act on without a human.</p>
+      <h3>Two revenue shapes</h3>
+      <p class="small"><strong>Consumer:</strong> a family subscription, bought by the adult child — framed as “your parent pays their own bills safely”, not as a security product.<br><strong>Enterprise:</strong> the verification pipeline as an API to a bank, utility or PSP, priced per message assessed.</p>
+    </div>
+  </div>
+  <div class="num">10</div>
+</section>
+
+<!-- 11 ────────────────────────────────────────────────────────── -->
+<section class="slide">
+  <p class="kicker">Third-party dependencies</p>
+  <h2>What we depend on, what it costs, and what happens if it stops.</h2>
+  <table>
+    <tr><th style="width:17%">Dependency</th><th style="width:16%">Used for</th><th style="width:17%">Cost exposure</th><th style="width:16%">Availability risk</th><th>What happens if it fails</th></tr>
+    <tr>
+      <td><strong>Groq — Whisper</strong><br><span class="muted small">whisper-large-v3</span></td>
+      <td>Speech-to-text for Hindi and Hinglish</td>
+      <td><strong>Low.</strong> Billed per second of audio; a session is a handful of short utterances</td>
+      <td><strong>Medium.</strong> Single vendor, usage-based quota</td>
+      <td><strong>Nothing breaks.</strong> Falls back automatically to the browser's on-device <code>SpeechRecognition</code> and says so. Accuracy on accented Hindi drops; payment is unaffected</td>
+    </tr>
+    <tr>
+      <td><strong>Groq — Llama 3.3 70B</strong></td>
+      <td>Second-pass intent parsing; drafting a proposal</td>
+      <td><strong>Low.</strong> One short tool-call per unclear utterance, not per turn</td>
+      <td><strong>Medium.</strong> Same vendor, same quota</td>
+      <td><strong>Nothing breaks.</strong> Rules-first intent parsing already handles the full vocabulary; the LLM is a second pass. The policy engine never needed it</td>
+    </tr>
+    <tr>
+      <td><strong>Bharat BillPay (BBPS)</strong><br><span class="muted small">currently simulated</span></td>
+      <td>Fetching the real bill; confirming the amount</td>
+      <td><strong>Medium.</strong> Agent-institution onboarding, settlement, compliance</td>
+      <td><strong>High — structural.</strong> Requires an NPCI-approved agent institution, which a prototype cannot be</td>
+      <td>This is the real dependency. Without a partner there is no live payment. Mitigation is commercial, not technical: launch through a licensed PSP partner rather than seeking our own licence</td>
+    </tr>
+  </table>
+  <div class="foot">Both AI dependencies are the same vendor, so a second API key is <em>not</em> a resilience story — it covers a revoked or rate-limited key, not an outage. The real answer to a Groq failure is the local path below.</div>
+  <div class="num">11</div>
+</section>
+
+<!-- 12 ────────────────────────────────────────────────────────── -->
+<section class="slide">
+  <p class="kicker">Third-party dependencies</p>
+  <h2>The rest — and the rule that makes the table survivable.</h2>
+  <table>
+    <tr><th style="width:17%">Dependency</th><th style="width:16%">Used for</th><th style="width:17%">Cost exposure</th><th style="width:16%">Availability risk</th><th>What happens if it fails</th></tr>
+    <tr>
+      <td><strong>DLT header registry</strong></td>
+      <td>Deciding whether a sender really is the biller</td>
+      <td><strong>Low.</strong> Registry data, not a per-call charge</td>
+      <td><strong>Low.</strong> A regulatory artefact, slow-moving by design</td>
+      <td>Degrades gracefully: an unknown header is treated as unverified, never as trusted. A fixed list today; a synced feed in production</td>
+    </tr>
+    <tr>
+      <td><strong>Browser speech APIs</strong><br><span class="muted small">SpeechRecognition, speechSynthesis</span></td>
+      <td>On-device recognition and Hindi speech output</td>
+      <td><strong>None.</strong> Free, on-device, no audio leaves the phone</td>
+      <td><strong>Low, but uneven.</strong> Recognition is Chrome-only</td>
+      <td>On Firefox or Safari with no Groq key, the tap fallback carries the whole product. Hindi voice quality varies with the voices installed on the device</td>
+    </tr>
+    <tr>
+      <td><strong>Postgres</strong></td>
+      <td>Ledger, audit trail, LangGraph checkpoints</td>
+      <td><strong>Low.</strong> Commodity, portable between providers</td>
+      <td><strong>Low.</strong> No managed-service lock-in</td>
+      <td>A hard dependency, and deliberately the only one. If it is down the product is down — which is the correct behaviour for something holding a money ledger</td>
+    </tr>
+  </table>
+  <div class="box box--flag" style="margin-top:14px">
+    <p style="margin:0;max-width:96ch"><strong>The rule behind both tables: no external service sits between a user and a correct decision.</strong> Every vendor on these two pages is an accuracy or convenience upgrade over a local path that already works. That is not a claim — the live deployment is running right now with no API key set at all, blocking the scam message and reading out the real bill, and the one-command Docker boot requires no <code>.env</code> and no keys. A dependency table is only as honest as the configuration you are willing to ship without.</p>
+  </div>
+  <div class="num">12</div>
+</section>
+
+<!-- 12 ────────────────────────────────────────────────────────── -->
+<section class="slide">
+  <p class="kicker">Honesty</p>
+  <h2>What is real, and what is a stand-in.</h2>
+  <div class="cols cols--3">
+    <div>
+      <h3 style="color:var(--green-mid)">Real and running</h3>
+      <ul class="small">
+        <li>The policy engine and all six checks</li>
+        <li>A LangGraph state machine with genuine <code>interrupt()</code> / resume, checkpointed to Postgres</li>
+        <li>Sender verification against DLT header rules</li>
+        <li>SMS parsing and coercive-wording scoring</li>
+        <li>Whisper transcription, with automatic fallback</li>
+        <li>A double-entry ledger and a full audit trail</li>
+        <li>68 tests, and a one-command Docker boot with no keys</li>
+      </ul>
+    </div>
+    <div>
+      <h3 style="color:var(--marigold)">Simulated, deliberately</h3>
+      <ul class="small">
+        <li>The SMS inbox is seeded, not read from a handset. Android <code>READ_SMS</code> is the production path</li>
+        <li>Bharat BillPay is stood in for by a mock that answers from our own records and tags every response <code>simulated: true</code></li>
+        <li>Payments move money in our ledger, not a bank's</li>
+        <li>The UPI PIN is not checked against anything. It is the deliberate pause between deciding and paying — and it is never stored</li>
+      </ul>
+    </div>
+    <div>
+      <h3 style="color:var(--danger)">Known limits</h3>
+      <ul class="small">
+        <li>Browser recognition is Chrome-only; elsewhere the tap fallback carries it</li>
+        <li>The DLT registry is a fixed list, not a live feed</li>
+        <li>Hindi speech output depends on voices installed on the device</li>
+        <li>Four billers and one seeded household — the pipeline is general, the data is not</li>
+      </ul>
+      <p class="small" style="margin-top:10px"><strong>A prototype that overclaims is worse than one that does less.</strong> Every simulated boundary is marked in the code as well as here.</p>
+    </div>
+  </div>
+  <div class="num">13</div>
+</section>
+
+<!-- 13 ────────────────────────────────────────────────────────── -->
+<section class="slide slide--dark">
+  <p class="kicker">Go to market</p>
+  <h2>Reach the parent through the child, and the child through the fear.</h2>
+  <div class="cols cols--3" style="flex:0;margin-top:8px">
+    <div>
+      <h3 style="color:#f0a04b">Phase 1 — the adult child</h3>
+      <p class="small">The buyer is 30–45, lives in a different city from their parents, and already pays those bills on their own phone. We reach them where that frustration is already discussed: parenting-your-parents communities, regional-language YouTube, and the comment sections under every viral electricity-scam news story.</p>
+      <p class="small">The install is done <em>by</em> the child <em>for</em> the parent, in one visit home. That is the only onboarding moment we will reliably get, so the product must work in the first five minutes with no account to create.</p>
+    </div>
+    <div>
+      <h3 style="color:#f0a04b">Phase 2 — the institutions that already pay for this</h3>
+      <p class="small">Senior-living operators, pensioner associations, and co-operative banks with ageing depositor bases all carry the support cost of “is this message real?” today. They are a channel with an existing trusted relationship — which matters more than any ad, because the product is asking to be trusted with money.</p>
+      <p class="small">Distribution here is per-institution, not per-user, and the pitch is their call-centre volume, not our features.</p>
+    </div>
+    <div>
+      <h3 style="color:#f0a04b">Phase 3 — the pipeline as an API</h3>
+      <p class="small">The verification decision is the defensible asset. A bank, a utility or a PSP can call it on every inbound bill message, for every customer, without ever shipping our interface. That turns a consumer app with a hard acquisition problem into infrastructure with one sales cycle.</p>
+      <p class="small">Phase 1 exists to prove the decision is right. Phase 3 is where it scales.</p>
+    </div>
+  </div>
+  <div class="foot">The riskiest assumption, stated plainly: that an elderly user will speak to a phone at all. We have designed around it being wrong — two failures and the whole product becomes three large buttons — but it is the thing to test first with real households, not the thing to assume.</div>
+  <div class="num">14</div>
+</section>
+
+<!-- 14 ────────────────────────────────────────────────────────── -->
+<section class="slide">
+  <p class="kicker">What is next</p>
+  <h2>The next three things, in order.</h2>
+  <div class="cols cols--wide">
+    <div>
+      <table>
+        <tr><th style="width:20%">Next</th><th>What it unlocks</th></tr>
+        <tr><td><strong>Android inbox</strong><br><span class="muted small">READ_SMS</span></td><td>The product stops being seeded. Real messages, real headers, real scams — the only way to know whether the six checks hold outside our own data</td></tr>
+        <tr><td><strong>A licensed PSP partner</strong></td><td>Real money movement through BBPS. This is a commercial step, not an engineering one, and it is the gate on everything else</td></tr>
+        <tr><td><strong>Live DLT registry feed</strong></td><td>Sender verification that covers every biller in India rather than the four we seeded</td></tr>
+        <tr><td><strong>Field test, 20 households</strong></td><td>Whether people actually speak to it. The assumption most likely to be wrong, tested before it is built on</td></tr>
+      </table>
+    </div>
+    <div>
+      <h3>Why this is worth continuing</h3>
+      <p>Voice assistants that pay bills are not new. What is missing everywhere is a defensible answer to the question that matters when the user cannot read the screen: <strong>should this be paid at all?</strong></p>
+      <p>That answer cannot come from a language model alone, because the answer has to be the same every time and has to be explainable afterwards. It comes from reading a regulatory signal that already exists on every Indian phone, confirming against the biller, and then letting ordinary auditable code decide.</p>
+      <p>The interface is the part people notice. The decision is the part worth building a company on.</p>
+    </div>
+  </div>
+  <div class="num">15</div>
+</section>
+
+<!-- 15 ────────────────────────────────────────────────────────── -->
+<section class="slide slide--dark">
+  <div class="logo" style="margin-bottom:auto">Bolo<span>Bill</span></div>
+  <h2 style="font-size:40px;max-width:26ch">Open it on a phone and press the microphone.</h2>
+  <div class="cols cols--3" style="flex:0;margin-top:14px">
+    <div>
+      <h3 style="color:#f0a04b">Live</h3>
+      <p class="small">bolobill-oxdz.onrender.com<br><span style="opacity:.7">Runs with no API key set. Free instance sleeps after 15 minutes — the first request may take ~50 seconds.</span></p>
+    </div>
+    <div>
+      <h3 style="color:#f0a04b">Code</h3>
+      <p class="small">github.com/mannangrover/Bolobill<br><span style="opacity:.7"><code>docker compose up</code> → localhost:3000. No .env and no keys required.</span></p>
+    </div>
+    <div>
+      <h3 style="color:#f0a04b">Try saying</h3>
+      <p class="small">“Bijli ka bill kitna hai?”<br>“Kya yeh bill sach hai?”<br>“Bijli ka bill bhar do.”</p>
+    </div>
+  </div>
+  <div class="foot">Razorpay AI Buildathon, Round 2.</div>
+  <div class="num">16</div>
+</section>
+
+</body>
+</html>
