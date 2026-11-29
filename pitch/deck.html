@@ -129,6 +129,13 @@
   ul { margin: 0 0 11px; padding-left: 18px; }
   li { margin-bottom: 6px; max-width: 64ch; }
 
+  /* The dependency table carries more prose per cell than any other page.
+     Rather than cut the content that a judge is most likely to score, this
+     page gets its own slightly tighter setting. */
+  .slide--dense table { font-size: 12.5px; }
+  .slide--dense td { padding: 5px 9px 5px 0; }
+  .slide--dense h2 { font-size: 30px; margin-bottom: 10px; }
+
   .foot {
     margin-top: auto; padding-top: 9px; border-top: 1px solid var(--rule);
     font-size: 12px; color: var(--muted); max-width: 95ch;
@@ -365,7 +372,7 @@
 </section>
 
 <!-- 11 ────────────────────────────────────────────────────────── -->
-<section class="slide">
+<section class="slide slide--dense">
   <p class="kicker">Third-party dependencies</p>
   <h2>What we depend on, what it costs, and what happens if it stops.</h2>
   <table>
@@ -378,11 +385,11 @@
       <td><strong>Nothing breaks.</strong> Falls back automatically to the browser's on-device <code>SpeechRecognition</code> and says so. Accuracy on accented Hindi drops; payment is unaffected</td>
     </tr>
     <tr>
-      <td><strong>Groq — Llama 3.3 70B</strong></td>
+      <td><strong>Groq — GPT-OSS 120B</strong><br><span class="muted small">openai/gpt-oss-120b</span></td>
       <td>Second-pass intent parsing; drafting a proposal</td>
       <td><strong>Low.</strong> One short tool-call per unclear utterance, not per turn</td>
-      <td><strong>Medium.</strong> Same vendor, same quota</td>
-      <td><strong>Nothing breaks.</strong> Rules-first intent parsing already handles the full vocabulary; the LLM is a second pass. The policy engine never needed it</td>
+      <td><strong>Medium–high.</strong> Same vendor and quota, plus retirement: Groq moved Llama 3.3 70B to enterprise-only in August 2026 and our calls began failing 404</td>
+      <td><strong>Nothing broke, and that is the point.</strong> A failed call keeps the rule result, so answers stayed correct and the only trace was a log warning</td>
     </tr>
     <tr>
       <td><strong>Bharat BillPay (BBPS)</strong><br><span class="muted small">currently simulated</span></td>
