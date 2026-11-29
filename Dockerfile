@@ -42,4 +42,7 @@ COPY --from=frontend /app/frontend_dist ./app/frontend_dist
 EXPOSE 8000
 
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# PORT is read at runtime because hosting platforms (Render, Fly, Cloud Run)
+# assign one and expect the process to bind it. Locally it is unset and the
+# container keeps its documented 8000.
+CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]

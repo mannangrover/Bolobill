@@ -209,6 +209,13 @@ Everything is optional. See [`.env.example`](.env.example).
 | `GROQ_MODEL` | `llama-3.3-70b-versatile` | — |
 | `GROQ_WHISPER_MODEL` | `whisper-large-v3` | — |
 | `SESSION_SECRET_KEY` | dev value | Change for any real deployment |
+| `SECURE_COOKIES` | `false` | Set `true` behind HTTPS |
+
+### Hosting it
+
+[`render.yaml`](render.yaml) deploys the whole thing as one Docker service with
+HTTPS, which the microphone and the installable app both require. Step by step:
+[DEPLOY.md](DEPLOY.md).
 
 ---
 

@@ -7,6 +7,12 @@ class Settings(BaseSettings):
     app_name: str = "BoloBill"
     environment: str = "development"
 
+    # Marks the session cookie HTTPS-only. Off by default because the local
+    # demo is served from http://localhost, where a secure cookie would be
+    # dropped and the user logged out on every request. The hosted deployment
+    # turns it on.
+    secure_cookies: bool = False
+
     # Default points at the Docker Compose Postgres service, so the app
     # starts with no .env file present at all.
     database_url: str = "postgresql+asyncpg://bolobill:bolobill@db:5432/bolobill"

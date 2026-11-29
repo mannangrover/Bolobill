@@ -1,0 +1,53 @@
+# Hosting, as code.
+#
+# Render reads this file when you point a Blueprint at the repo, so the whole
+# deployment is reviewable here rather than living in a dashboard nobody else
+# can see.
+#
+#   render.com  ->  New  ->  Blueprint  ->  pick this repo  ->  Apply
+#
+# Two values are deliberately left empty for you to paste in, because they are
+# secrets and secrets do not belong in a public repo:
+#
+#   DATABASE_URL   your Postgres connection string
+#   GROQ_API_KEY   optional; without it the app uses the browser's own speech
+#                  recognition and rule-based decisions, and every screen works
+#
+# HTTPS comes with the Render domain, which matters more than it sounds: the
+# microphone and the installable app are both refused by browsers over plain
+# HTTP, so a hosted URL is the first place the voice loop can be tried on a
+# real phone.
+
+services:
+  - type: web
+    name: bolobill
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    plan: free
+    region: singapore
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      # Session pooler, port 5432 — not the transaction pooler on 6543, which
+      # drops the prepared statements asyncpg relies on.
+      - key: DATABASE_URL
+        sync: false
+      # Empty on purpose: a managed database is already accepting connections,
+      # so the container should not wait for a TCP probe before booting.
+      - key: DB_HOST
+        value: ""
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GROQ_MODEL
+        value: llama-3.3-70b-versatile
+      - key: GROQ_WHISPER_MODEL
+        value: whisper-large-v3
+      - key: ENVIRONMENT
+        value: production
+      - key: LANGGRAPH_CHECKPOINT_SCHEMA
+        value: langgraph
+      - key: SESSION_SECRET_KEY
+        generateValue: true
+      - key: SECURE_COOKIES
+        value: "true"

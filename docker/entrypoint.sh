@@ -6,9 +6,15 @@
 # the seed checks for existing rows before inserting.
 set -euo pipefail
 
-DB_HOST="${DB_HOST:-db}"
+# With a managed database (Supabase, Neon, RDS) there is nothing to wait for
+# and the host may not answer a bare TCP probe, so leaving DB_HOST empty skips
+# the wait entirely. Compose sets it; the hosted deployment does not have to.
+DB_HOST="${DB_HOST:-}"
 DB_PORT="${DB_PORT:-5432}"
 
+if [ -z "${DB_HOST}" ]; then
+  echo "[boot] DB_HOST not set - assuming a managed database that is already up"
+else
 echo "[boot] waiting for Postgres at ${DB_HOST}:${DB_PORT} ..."
 for attempt in $(seq 1 60); do
   if nc -z "${DB_HOST}" "${DB_PORT}" 2>/dev/null; then
@@ -21,6 +27,7 @@ for attempt in $(seq 1 60); do
   fi
   sleep 1
 done
+fi
 
 echo "[boot] applying database migrations ..."
 alembic upgrade head

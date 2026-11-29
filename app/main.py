@@ -58,7 +58,15 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title=settings.app_name, lifespan=lifespan)
 
-app.add_middleware(SessionMiddleware, secret_key=settings.session_secret_key)
+# SECURE_COOKIES is set on the hosted deployment, which has HTTPS. It stays
+# off for the local demo, served from http://localhost, where the browser
+# would drop a secure cookie and log the user out on every request.
+app.add_middleware(
+    SessionMiddleware,
+    secret_key=settings.session_secret_key,
+    https_only=settings.secure_cookies,
+    same_site="lax",
+)
 
 app.include_router(auth_router)
 app.include_router(bills_router)
