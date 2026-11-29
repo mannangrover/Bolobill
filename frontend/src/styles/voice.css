@@ -1028,6 +1028,52 @@
 
 .bolo-save:disabled { opacity: 0.6; }
 
+/* The demo reset. Outlined rather than filled, and in the quiet ink colour
+   rather than marigold, because it is scaffolding for showing the product
+   and must not read as one of the real actions. Same 62px height as the
+   save button, though — a smaller target here would be inconsistent for
+   the sake of being less visible, which is the wrong trade. */
+.bolo-reset {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 62px;
+  padding: 0 22px;
+  border: 2px solid var(--rule);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.bolo-reset:hover:not(:disabled) { border-color: var(--ink); }
+.bolo-reset:disabled { opacity: 0.6; cursor: default; }
+
+.bolo-demo-reset { border-top: 1px dashed var(--rule); padding-top: 20px; }
+
+.bolo-note--error { color: var(--danger); font-weight: 600; }
+
+/* The way back to the site. Quiet: it sits beside the language switch and
+   is for the curious, not part of paying a bill. */
+.bolo-home {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 14px;
+  border-radius: 10px;
+  color: rgba(255, 255, 255, 0.86);
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.bolo-home:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
+
 .bolo-phrases {
   list-style: none;
   margin: 0;

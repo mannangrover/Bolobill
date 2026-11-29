@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
-  AlertTriangle, HelpCircle, IndianRupee, ListChecks,
+  AlertTriangle, Home, HelpCircle, IndianRupee, ListChecks,
   Mic, Receipt, Settings, Wallet,
 } from 'lucide-react';
 import { useSpeech } from '../hooks/useSpeech';
@@ -392,6 +393,13 @@ export default function Voice() {
         </div>
         <div className="bolo-top-meta">
           <LanguageSwitch value={langMode} onChange={setLangMode} />
+          {/* The way back out to the site. A Link, not an anchor, so it does
+              not reload the bundle — and it keeps the label short because
+              this row already carries the language switch. */}
+          <Link to="/" className="bolo-home">
+            <Home size={18} aria-hidden="true" />
+            {t('go_home')}
+          </Link>
         </div>
       </header>
 

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, Info, Mic, ShieldCheck, UserRound } from 'lucide-react';
+import { Check, Info, Mic, RotateCcw, ShieldCheck, UserRound } from 'lucide-react';
 import LanguageSwitch from './LanguageSwitch';
 import { useI18n } from '../../i18n/useI18n';
 
@@ -21,6 +21,8 @@ export default function SettingsTab({ langMode, onLangChange, serverTranscriptio
   const [phone, setPhone] = useState('');
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
+  // 'idle' | 'working' | 'done' | 'failed'
+  const [resetState, setResetState] = useState('idle');
 
   useEffect(() => {
     let cancelled = false;
@@ -57,6 +59,22 @@ export default function SettingsTab({ langMode, onLangChange, serverTranscriptio
       }
     } finally {
       setSaving(false);
+    }
+  };
+
+  const resetDemo = async () => {
+    setResetState('working');
+    try {
+      const res = await fetch('/voice/reset-demo', { method: 'POST' });
+      if (!res.ok) throw new Error('reset failed');
+      setResetState('done');
+      // A full reload rather than refetching piecemeal: the reset touches
+      // the inbox, the balance and the conversation at once, and a screen
+      // showing a mix of old and new state during a demo is worse than a
+      // one-second wait.
+      setTimeout(() => window.location.reload(), 900);
+    } catch {
+      setResetState('failed');
     }
   };
 
@@ -138,6 +156,30 @@ export default function SettingsTab({ langMode, onLangChange, serverTranscriptio
           {' '}
           {t('prototype_note')}
         </p>
+      </section>
+
+      {/* Last, and visibly quieter than the rest. This is scaffolding for
+          showing the product, not something a real user would ever need,
+          so it should not compete with the settings that change how the
+          app behaves. */}
+      <section className="bolo-demo-reset">
+        <h2 className="bolo-h2">
+          <RotateCcw size={20} aria-hidden="true" /> {t('demo_again')}
+        </h2>
+        <p className="bolo-note">{t('demo_again_note')}</p>
+        <button
+          type="button"
+          className="bolo-reset"
+          onClick={resetDemo}
+          disabled={resetState === 'working' || resetState === 'done'}
+        >
+          {resetState === 'done' && <><Check size={20} aria-hidden="true" /> {t('demo_reset_done')}</>}
+          {resetState === 'working' && t('demo_resetting')}
+          {(resetState === 'idle' || resetState === 'failed') && t('demo_again')}
+        </button>
+        {resetState === 'failed' && (
+          <p className="bolo-note bolo-note--error" role="alert">{t('demo_reset_failed')}</p>
+        )}
       </section>
     </div>
   );

@@ -6,6 +6,7 @@
   POST /voice/pay            PIN entered -> run the bill through the graph
   GET  /voice/inbox          the messages, with their sender verdicts
   POST /voice/demo-login     one-tap sign-in to the seeded household
+  POST /voice/reset-demo     put the demo back to its opening state
 
 The payment endpoint is the only one that moves money, and it refuses to do
 so unless the client sends back the exact pending payment the app itself
@@ -40,6 +41,7 @@ from app.services.speech import (
     server_transcription_available,
     transcribe,
 )
+from app.services.demo_reset import reset_demo
 from app.services.voice_intent import parse_intent, parse_intent_rules
 
 logger = logging.getLogger("bolobill.voice")
@@ -107,6 +109,28 @@ async def demo_login(
         )
     request.session["user_id"] = str(user.id)
     return {"id": str(user.id), "name": user.name, "email": user.email}
+
+
+@router.post("/reset-demo")
+async def reset_demo_data(
+    current_user: User = Depends(require_current_user),
+    db: AsyncSession = Depends(get_db_session),
+) -> dict:
+    """Put the demo household back to its opening state.
+
+    The scam refusal is the most convincing thing this product does, and it
+    can only be performed once: afterwards the message is BLOCKED and no
+    longer pending. Correct, and useless for the next person who opens the
+    link. So the demo is explicitly repeatable.
+
+    This is a demo affordance, not a product feature, and it is deliberately
+    behind a login rather than open to the internet. There is exactly one
+    seeded household and nothing here belongs to anybody, but an endpoint
+    that deletes rows should still require having signed in.
+    """
+    state = await reset_demo(db)
+    logger.info("demo reset by %s: %s", current_user.email, state)
+    return state
 
 
 @router.get("/session")
