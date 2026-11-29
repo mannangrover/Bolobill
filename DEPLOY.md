@@ -18,28 +18,18 @@ driven from the transcript inwards.
 [`render.yaml`](render.yaml) describes the service, so the deployment is
 reviewable in the repo rather than living in a dashboard.
 
-1. **Have a database URL ready.** The existing Supabase project works. Take the
-   **Session pooler** string from Supabase → Project Settings → Database, and
-   rewrite the scheme for asyncpg:
-
-   ```
-   postgresql+asyncpg://postgres.<ref>:<password>@aws-0-<region>.pooler.supabase.com:5432/postgres
-   ```
-
-   Port **5432**, not 6543. The transaction pooler on 6543 discards prepared
-   statements, which asyncpg depends on, and the first query fails.
-
-   If the password contains `@`, `#` or `%`, percent-encode it (`@` → `%40`).
-
-2. Go to [render.com](https://render.com) → **New** → **Blueprint** → pick the
+1. Go to [render.com](https://render.com) → **New** → **Blueprint** → pick the
    `Bolobill` repo → **Apply**.
 
-3. Render will ask for the two values marked `sync: false`:
+2. Render creates the Postgres instance declared in the blueprint and injects
+   its connection string into the web service. There is no database password
+   to copy, paste or store anywhere — which is the point of declaring it here
+   rather than wiring it by hand.
 
-   | Variable | Value |
-   |---|---|
-   | `DATABASE_URL` | the string from step 1 |
-   | `GROQ_API_KEY` | your `gsk_...` key, or leave blank |
+   It arrives as a plain `postgresql://` string; `app/config.py` names the
+   asyncpg driver on it, so platform-issued URLs work unedited.
+
+3. The one value Render asks for is `GROQ_API_KEY`, and it is optional.
 
    Leaving `GROQ_API_KEY` blank is a supported configuration, not a degraded
    one: the app falls back to the browser's own speech recognition and to
@@ -58,6 +48,18 @@ sleeps after 15 minutes of no traffic, and the next request waits ~50 seconds
 for it to wake. Before anyone demos, open the link yourself a minute earlier.
 If that is too fragile for the submission, the Starter instance ($7/month) does
 not sleep.
+
+---
+
+### Using Supabase instead
+
+Delete the `databases:` block from `render.yaml`, set `DATABASE_URL` to
+`sync: false`, and paste the **session pooler** string — port **5432**, not the
+transaction pooler on 6543, which discards the prepared statements asyncpg
+depends on. Percent-encode `@` in the password as `%40`.
+
+Render's free Postgres expires 30 days after creation. That is past the
+hackathon, but not past the life of the project.
 
 ---
 
@@ -83,7 +85,7 @@ it empty and the boot sequence skips the wait.
 
 | Variable | Required | Notes |
 |---|---|---|
-| `DATABASE_URL` | yes | `postgresql+asyncpg://…`, session pooler, port 5432 |
+| `DATABASE_URL` | yes | any `postgres://`, `postgresql://` or `…+asyncpg://` string |
 | `SESSION_SECRET_KEY` | yes | signs the login cookie; generate a random one |
 | `SECURE_COOKIES` | on HTTPS | `true` marks the session cookie HTTPS-only |
 | `GROQ_API_KEY` | no | enables Whisper transcription and LLM proposals |

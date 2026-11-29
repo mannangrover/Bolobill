@@ -6,11 +6,12 @@
 #
 #   render.com  ->  New  ->  Blueprint  ->  pick this repo  ->  Apply
 #
-# Two values are deliberately left empty for you to paste in, because they are
-# secrets and secrets do not belong in a public repo:
+# The database is declared below, so Render creates it and injects its own
+# connection string. No credential is typed into a dashboard, pasted into a
+# chat, or written in this file. One value is left for you, and it is
+# optional:
 #
-#   DATABASE_URL   your Postgres connection string
-#   GROQ_API_KEY   optional; without it the app uses the browser's own speech
+#   GROQ_API_KEY   without it the app uses the browser's own speech
 #                  recognition and rule-based decisions, and every screen works
 #
 # HTTPS comes with the Render domain, which matters more than it sounds: the
@@ -29,10 +30,12 @@ services:
     healthCheckPath: /health
     autoDeploy: true
     envVars:
-      # Session pooler, port 5432 — not the transaction pooler on 6543, which
-      # drops the prepared statements asyncpg relies on.
+      # Render fills this in from the database below. It arrives as a plain
+      # postgresql:// string; app/config.py names the asyncpg driver on it.
       - key: DATABASE_URL
-        sync: false
+        fromDatabase:
+          name: bolobill-db
+          property: connectionString
       # Empty on purpose: a managed database is already accepting connections,
       # so the container should not wait for a TCP probe before booting.
       - key: DB_HOST
@@ -51,3 +54,10 @@ services:
         generateValue: true
       - key: SECURE_COOKIES
         value: "true"
+
+databases:
+  - name: bolobill-db
+    databaseName: bolobill
+    user: bolobill
+    plan: free
+    region: singapore

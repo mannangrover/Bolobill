@@ -1,3 +1,4 @@
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -35,6 +36,27 @@ class Settings(BaseSettings):
     # SpeechRecognition does the job client-side and never calls us.
     groq_whisper_model: str = "whisper-large-v3"
     default_speech_language: str = "hi"
+
+    @field_validator("database_url")
+    @classmethod
+    def _use_asyncpg(cls, value: str) -> str:
+        """Accept the plain connection string hosting platforms hand out.
+
+        Render, Heroku, Fly and Railway all inject a URL beginning
+        ``postgres://`` or ``postgresql://``. SQLAlchemy needs the driver
+        named, so we name it here rather than asking whoever is deploying to
+        hand-edit a string they did not write. Everything downstream reads
+        this one value, including Alembic and the LangGraph checkpointer,
+        which strips the driver back off for psycopg.
+        """
+        for prefix in ("postgresql+", "postgres+"):
+            if value.startswith(prefix):
+                return value
+        if value.startswith("postgres://"):
+            return "postgresql+asyncpg://" + value[len("postgres://"):]
+        if value.startswith("postgresql://"):
+            return "postgresql+asyncpg://" + value[len("postgresql://"):]
+        return value
 
 
 settings = Settings()
