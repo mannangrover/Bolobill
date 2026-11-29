@@ -32,19 +32,45 @@ export function mediaRecorderSupported() {
     !!navigator.mediaDevices?.getUserMedia;
 }
 
-/** Pick the best available Hindi voice, else an Indian English one, else anything. */
-function pickVoice(voices, lang = 'hi-IN') {
+// Pick the best-sounding voice for a language, not merely a matching one.
+//
+// Every platform ships two grades of voice under the same API: an old
+// formant synthesiser and a modern neural one. `getVoices()` returns them
+// in no useful order, so taking the first language match is a coin toss
+// between pleasant and robotic — and the robotic ones are what made this
+// sound like a phone tree. These names are how the good engines identify
+// themselves (Google's, and Microsoft's "Natural"/"Online" voices on
+// Windows and Edge), so we rank by them before falling back.
+const GOOD_ENGINES = [/natural/i, /neural/i, /online/i, /google/i, /premium/i, /enhanced/i];
+
+function quality(voice) {
+  const name = voice.name || '';
+  const hit = GOOD_ENGINES.findIndex((re) => re.test(name));
+  // Unranked voices sort last; among the ranked ones, earlier pattern wins.
+  return hit === -1 ? GOOD_ENGINES.length : hit;
+}
+
+/** Best voice for `lang`, preferring Indian English, then any English. */
+function pickVoice(voices, lang = 'en-IN') {
   if (!voices?.length) return null;
   const base = lang.split('-')[0];
-  return (
-    voices.find((v) => v.lang === lang) ||
-    voices.find((v) => v.lang?.startsWith(base)) ||
-    // An Indian English voice reads romanised Hindi far more intelligibly
-    // than a US one, so it is the preferred fallback either way.
-    voices.find((v) => v.lang === 'en-IN') ||
-    voices.find((v) => v.lang?.startsWith('en')) ||
-    voices[0]
-  );
+  // Tiers, most specific first. Within a tier the nicest engine wins.
+  const tiers = [
+    (v) => v.lang?.replace('_', '-') === lang,
+    (v) => v.lang?.startsWith(base),
+    // An Indian English voice reads Indian names, places and rupee amounts
+    // far more intelligibly than a US one, so it leads the fallbacks.
+    (v) => v.lang?.replace('_', '-') === 'en-IN',
+    (v) => v.lang?.startsWith('en'),
+    () => true,
+  ];
+  for (const match of tiers) {
+    const found = voices.filter(match);
+    if (found.length) {
+      return found.slice().sort((a, b) => quality(a) - quality(b))[0];
+    }
+  }
+  return voices[0];
 }
 
 // Which language the recogniser should expect. Hindi covers Hinglish far
@@ -106,25 +132,56 @@ export function useSpeech({
   }, []);
 
   // --- Speaking ----------------------------------------------------------
-  const speak = useCallback((text, { onEnd, lang = 'hi-IN' } = {}) => {
+  // Said out loud, one sentence at a time.
+  //
+  // Handing speechSynthesis a whole paragraph is what made this sound
+  // unnatural: it runs the sentences together with no breath between them,
+  // and several engines truncate a long utterance outright. Queuing one
+  // utterance per sentence gives the pauses a person would leave and keeps
+  // each clip short enough to survive. onEnd fires only after the last one,
+  // so the caller still learns when we have stopped talking.
+  const speak = useCallback((text, { onEnd, lang = 'en-IN' } = {}) => {
     if (!text) { onEnd?.(); return; }
     if (!speechSynthesisSupported()) { onEnd?.(); return; }
 
     window.speechSynthesis.cancel();
 
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = lang;
     const voice = pickVoice(voicesRef.current, lang);
-    if (voice) utterance.voice = voice;
-    // Slower than default: this is a number someone is about to pay.
-    utterance.rate = 0.88;
-    utterance.pitch = 1;
+    // Split on sentence enders, Devanagari danda included, keeping the
+    // punctuation so the engine's own intonation still works.
+    const parts = String(text)
+      .split(/(?<=[.!?।])\s+/)
+      .map((part) => part.trim())
+      .filter(Boolean);
+    const chunks = parts.length ? parts : [String(text)];
 
-    utterance.onstart = () => setSpeaking(true);
-    utterance.onend = () => { setSpeaking(false); onEnd?.(); };
-    utterance.onerror = () => { setSpeaking(false); onEnd?.(); };
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      setSpeaking(false);
+      onEnd?.();
+    };
 
-    window.speechSynthesis.speak(utterance);
+    chunks.forEach((chunk, index) => {
+      const utterance = new SpeechSynthesisUtterance(chunk);
+      utterance.lang = lang;
+      if (voice) utterance.voice = voice;
+      // Just under natural pace. The old 0.88 was slow enough to sound
+      // laboured; a neural voice stays clear at this rate, and the person
+      // is still being read a number they are about to pay.
+      utterance.rate = 0.95;
+      utterance.pitch = 1;
+      utterance.volume = 1;
+
+      if (index === 0) utterance.onstart = () => setSpeaking(true);
+      if (index === chunks.length - 1) utterance.onend = finish;
+      // Any chunk failing ends the turn: carrying on would read half a
+      // sentence and leave the mic shut.
+      utterance.onerror = finish;
+
+      window.speechSynthesis.speak(utterance);
+    });
   }, []);
 
   const stopSpeaking = useCallback(() => {

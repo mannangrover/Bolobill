@@ -162,7 +162,7 @@ export default function Voice() {
         setPending(null);
         setShowPin(false);
         push({ from: 'bot', text: data.say.display, english: data.say.english });
-        speak(data.say.spoken, { lang: data.say.speech_lang || 'hi-IN' });
+        speak(data.say.spoken, { lang: data.say.speech_lang || 'en-IN' });
       } catch {
         // A failed re-greet leaves the previous thread in place, which is
         // better than an empty screen.
@@ -191,7 +191,7 @@ export default function Voice() {
       // finished. The receipt stays in the thread.
       receipt: reply.receipt,
     });
-    speak(say.spoken, { lang: say.speech_lang || 'hi-IN' });
+    speak(say.spoken, { lang: say.speech_lang || 'en-IN' });
 
     if (reply.action === 'await_confirmation') {
       setPending(reply.pending);
@@ -338,7 +338,7 @@ export default function Voice() {
         // Browsers block speech until the user interacts, so this first line
         // may stay silent. The text is always there, and the mic button
         // unlocks the voice.
-        speak(data.say.spoken, { lang: data.say.speech_lang || 'hi-IN' });
+        speak(data.say.spoken, { lang: data.say.speech_lang || 'en-IN' });
         refreshInbox();
       } catch (error) {
         if (!cancelled) setBootError(error.message || 'Could not start');

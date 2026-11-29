@@ -17,13 +17,19 @@ import { I18nContext, localeFor } from './context';
 
 const STORAGE_KEY = 'bolobill.lang';
 
+// English on a first visit. The synthesised Hindi voices the browsers ship
+// are markedly rougher than their English ones, so a new user's first
+// impression was the worst voice available; the switch is one tap away and
+// is remembered, so a Hindi speaker pays for this once.
+const DEFAULT_MODE = 'en';
+
 function readStoredMode() {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
-    return stored === 'hi' || stored === 'en' || stored === 'auto' ? stored : 'auto';
+    return stored === 'hi' || stored === 'en' || stored === 'auto' ? stored : DEFAULT_MODE;
   } catch {
     // Private browsing can throw on localStorage; the default is fine.
-    return 'auto';
+    return DEFAULT_MODE;
   }
 }
 
