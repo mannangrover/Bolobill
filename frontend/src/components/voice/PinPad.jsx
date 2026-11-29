@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Delete } from 'lucide-react';
+import { useI18n } from '../../i18n/useI18n';
 
 // The mock UPI PIN step.
 //
@@ -14,6 +15,7 @@ import { Delete } from 'lucide-react';
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', null, '0', 'del'];
 
 export default function PinPad({ biller, amount, onSubmit, onCancel, busy }) {
+  const { t } = useI18n();
   const [pin, setPin] = useState('');
   const headingRef = useRef(null);
 
@@ -40,12 +42,12 @@ export default function PinPad({ biller, amount, onSubmit, onCancel, busy }) {
         <p className="bolo-pin-amount" id="pin-amount" ref={headingRef} tabIndex={-1}>
           ₹{Number(amount || 0).toLocaleString('en-IN')}
         </p>
-        <p className="bolo-pin-ask">Apna UPI PIN daaliye</p>
+        <p className="bolo-pin-ask">{t('enter_pin')}</p>
 
         <div
           className="bolo-dots"
           aria-live="polite"
-          aria-label={`${pin.length} of 4 digits entered`}
+          aria-label={t('pin_digits', pin.length)}
         >
           {[0, 1, 2, 3].map((i) => (
             <span key={i} className={`bolo-dot${i < pin.length ? ' bolo-dot--on' : ''}`} />
@@ -72,10 +74,10 @@ export default function PinPad({ biller, amount, onSubmit, onCancel, busy }) {
         </div>
 
         <button type="button" className="bolo-cancel" onClick={onCancel} disabled={busy}>
-          Rehne dijiye
+          {t('cancel_payment')}
         </button>
 
-        {busy && <p className="bolo-busy" aria-live="polite">Bhugtan ho raha hai…</p>}
+        {busy && <p className="bolo-busy" aria-live="polite">{t('paying')}</p>}
       </div>
     </div>
   );

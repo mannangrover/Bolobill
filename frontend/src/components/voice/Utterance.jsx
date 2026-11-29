@@ -1,3 +1,5 @@
+import { useI18n } from '../../i18n/useI18n';
+
 // One line of the conversation.
 //
 // Not symmetric chat bubbles. Our user cannot read small text, so what the
@@ -44,36 +46,37 @@ export function Heard({ text }) {
 
 
 export function ReceiptCard({ receipt }) {
+  const { t, locale } = useI18n();
   if (!receipt) return null;
   const paidAt = receipt.paid_at ? new Date(receipt.paid_at) : null;
 
   return (
     <div className="bolo-receipt">
-      <p className="bolo-receipt-head">Rasid / Receipt</p>
+      <p className="bolo-receipt-head">{t('receipt')}</p>
       <dl>
-        <dt>Kisko</dt>
+        <dt>{t('receipt_to')}</dt>
         <dd>{receipt.biller_label || receipt.biller_name}</dd>
 
-        <dt>Kitna</dt>
+        <dt>{t('receipt_amount')}</dt>
         <dd>₹{Number(receipt.amount || 0).toLocaleString('en-IN')}</dd>
 
         {paidAt && (
           <>
-            <dt>Kab</dt>
+            <dt>{t('receipt_when')}</dt>
             <dd>
-              {paidAt.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
+              {paidAt.toLocaleDateString(locale === 'hi' ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'short' })}
               {', '}
-              {paidAt.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}
+              {paidAt.toLocaleTimeString(locale === 'hi' ? 'hi-IN' : 'en-IN', { hour: 'numeric', minute: '2-digit' })}
             </dd>
           </>
         )}
 
-        <dt>Reference</dt>
+        <dt>{t('receipt_ref')}</dt>
         <dd>{receipt.reference}</dd>
 
         {receipt.sender_id && (
           <>
-            <dt>Bill aaya</dt>
+            <dt>{t('receipt_from')}</dt>
             <dd>{receipt.sender_id}</dd>
           </>
         )}

@@ -1,4 +1,5 @@
 import { AlertTriangle, BadgeCheck, CircleHelp, Check } from 'lucide-react';
+import { useI18n } from '../../i18n/useI18n';
 
 // The bill messages, as the app sees them.
 //
@@ -35,8 +36,10 @@ function Sender({ trusted, impersonation, senderId }) {
 }
 
 export default function InboxList({ messages = [], onPay }) {
+  const { t, locale } = useI18n();
+
   if (!messages.length) {
-    return <p className="bolo-empty">Abhi koi message nahi aaya hai.</p>;
+    return <p className="bolo-empty">{t('inbox_empty')}</p>;
   }
 
   return (
@@ -59,7 +62,7 @@ export default function InboxList({ messages = [], onPay }) {
               />
               {paid && (
                 <span className="bolo-paid">
-                  <Check size={18} aria-hidden="true" /> Bhar diya
+                  <Check size={18} aria-hidden="true" /> {t('paid_chip')}
                 </span>
               )}
             </div>
@@ -74,11 +77,13 @@ export default function InboxList({ messages = [], onPay }) {
                 <p className="bolo-bill-amount">₹{message.amount.toLocaleString('en-IN')}</p>
                 {message.due_date && (
                   <p className="bolo-due">
-                    {new Date(message.due_date).toLocaleDateString('en-IN', {
-                      day: 'numeric',
-                      month: 'long',
-                    })}{' '}
-                    tak
+                    {t(
+                      'due_by',
+                      new Date(message.due_date).toLocaleDateString(
+                        locale === 'hi' ? 'hi-IN' : 'en-IN',
+                        { day: 'numeric', month: 'long' }
+                      )
+                    )}
                   </p>
                 )}
               </>
@@ -88,7 +93,7 @@ export default function InboxList({ messages = [], onPay }) {
               <div className="bolo-warnbox">
                 <p className="bolo-warnbox-title">
                   <AlertTriangle size={22} aria-hidden="true" style={{ flexShrink: 0 }} />
-                  Yeh message asli biller se nahi lagta. Pay mat kijiye.
+                  {t('scam_title')}
                 </p>
                 {message.trust_reason && (
                   <p className="bolo-warnbox-why">{message.trust_reason}</p>
@@ -100,7 +105,7 @@ export default function InboxList({ messages = [], onPay }) {
 
             {payable && onPay && (
               <button type="button" className="bolo-pay" onClick={() => onPay(message)}>
-                Yeh bill bharo
+                {t('pay_this')}
               </button>
             )}
           </li>

@@ -4,6 +4,7 @@ import {
   Mic, Receipt, Settings, Wallet,
 } from 'lucide-react';
 import { useSpeech } from '../hooks/useSpeech';
+import { useI18n } from '../i18n/useI18n';
 import MicButton from '../components/voice/MicButton';
 import { Said, Heard, ReceiptCard } from '../components/voice/Utterance';
 import PinPad from '../components/voice/PinPad';
@@ -23,16 +24,17 @@ import SettingsTab from '../components/voice/SettingsTab';
 // the audit trail records cannot drift apart.
 
 const TABS = [
-  { id: 'talk', label: 'Boliye', icon: Mic },
-  { id: 'bills', label: 'Bills', icon: Receipt },
-  { id: 'money', label: 'Kharche', icon: IndianRupee },
-  { id: 'settings', label: 'Settings', icon: Settings },
+  { id: 'talk', key: 'tab_talk', icon: Mic },
+  { id: 'bills', key: 'tab_bills', icon: Receipt },
+  { id: 'money', key: 'tab_money', icon: IndianRupee },
+  { id: 'settings', key: 'tab_settings', icon: Settings },
 ];
 
 let messageKey = 0;
 const nextKey = () => { messageKey += 1; return messageKey; };
 
 export default function Voice() {
+  const { t, mode: langMode, setMode: setLangMode } = useI18n();
   const [tab, setTab] = useState('talk');
   const [messages, setMessages] = useState([]);
   const [inbox, setInbox] = useState([]);
@@ -44,9 +46,6 @@ export default function Voice() {
   const [account, setAccount] = useState(null);
   const [profile, setProfile] = useState(null);
   const [serverTranscription, setServerTranscription] = useState(false);
-  const [langMode, setLangMode] = useState(
-    () => localStorage.getItem('bolobill.lang') || 'auto'
-  );
   const [booted, setBooted] = useState(false);
   const [bootError, setBootError] = useState(null);
 
@@ -62,10 +61,8 @@ export default function Voice() {
 
   useEffect(() => { pendingRef.current = pending; }, [pending]);
   useEffect(() => { failuresRef.current = failures; }, [failures]);
-  useEffect(() => {
-    langModeRef.current = langMode;
-    localStorage.setItem('bolobill.lang', langMode);
-  }, [langMode]);
+  useEffect(() => { langModeRef.current = langMode; }, [langMode]);
+
 
   const push = useCallback((entry) => {
     setMessages((prev) => [...prev, { key: nextKey(), ...entry }]);
@@ -137,6 +134,42 @@ export default function Voice() {
   });
 
   useEffect(() => { speakRef.current = speak; }, [speak]);
+
+  // Switching language re-opens the conversation in the new one.
+  //
+  // Without this the chrome changes but the thread keeps whatever was said
+  // before, so an English speaker who taps "English" is still looking at a
+  // screen of Devanagari — which reads as the setting not having worked.
+  // Clearing is the right call rather than translating in place: the old
+  // turns were spoken in another language, and a half-translated transcript
+  // is worse than a fresh start. Re-greeting also confirms out loud that
+  // the switch took effect.
+  // Skip only the mount run. The earlier version set this flag from
+  // `booted`, which was still false on mount — so the guard also swallowed
+  // the first real language change, and you had to switch twice.
+  const firstLangRun = useRef(true);
+  useEffect(() => {
+    if (firstLangRun.current) { firstLangRun.current = false; return; }
+
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`/voice/session?lang_mode=${langMode}`);
+        if (!res.ok || cancelled) return;
+        const data = await res.json();
+        setMessages([]);
+        setPending(null);
+        setShowPin(false);
+        push({ from: 'bot', text: data.say.display, english: data.say.english });
+        speak(data.say.spoken, { lang: data.say.speech_lang || 'hi-IN' });
+      } catch {
+        // A failed re-greet leaves the previous thread in place, which is
+        // better than an empty screen.
+      }
+    })();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [langMode]);
 
   // --- Server turns ------------------------------------------------------
   const applyReply = useCallback((reply) => {
@@ -327,12 +360,9 @@ export default function Voice() {
         <div className="bolo-boot">
           <div>
             <AlertTriangle size={52} color="var(--danger)" aria-hidden="true" />
-            <h1>App shuru nahi ho paaya</h1>
+            <h1>{t('boot_failed')}</h1>
             <p>{bootError}</p>
-            <p>
-              Agar abhi <code>docker compose up</code> chalaya hai, database ko
-              kuch second dijiye aur page reload kijiye.
-            </p>
+            <p>{t('boot_hint')}</p>
           </div>
         </div>
       </div>
@@ -346,13 +376,13 @@ export default function Voice() {
           <div>
             <h1 className="bolo-wordmark">BoloBill</h1>
             <p className="bolo-greet">
-              {profile?.name ? `Namaste, ${profile.name}` : 'Bolkar bill bhariye'}
+              {profile?.name ? t('greeting', profile.name) : t('tagline')}
             </p>
           </div>
           {account && (
             <div>
               <p className="bolo-balance-label">
-                <Wallet size={15} style={{ verticalAlign: '-2px' }} aria-hidden="true" /> Khaate mein
+                <Wallet size={15} style={{ verticalAlign: '-2px' }} aria-hidden="true" /> {t('balance')}
               </p>
               <p className="bolo-balance">
                 ₹{Number(account.balance).toLocaleString('en-IN')}
@@ -370,16 +400,14 @@ export default function Voice() {
           <div className="bolo-alert-inner">
             <AlertTriangle size={22} aria-hidden="true" />
             <span>
-              {blockedCount === 1
-                ? '1 farzi message roka gaya'
-                : `${blockedCount} farzi message roke gaye`}
+              {blockedCount === 1 ? t('blocked_one') : t('blocked_many', blockedCount)}
             </span>
           </div>
         </div>
       )}
 
       <nav className="bolo-tabs" aria-label="Sections">
-        {TABS.map(({ id, label, icon: Icon }) => (
+        {TABS.map(({ id, key: tabKey, icon: Icon }) => (
           <button
             key={id}
             type="button"
@@ -388,7 +416,7 @@ export default function Voice() {
             aria-current={tab === id ? 'page' : undefined}
           >
             <Icon size={22} aria-hidden="true" />
-            {label}
+            {t(tabKey)}
             {id === 'bills' && blockedCount > 0 && (
               <span className="bolo-tab-count">{blockedCount}</span>
             )}
@@ -400,7 +428,7 @@ export default function Voice() {
         {tab === 'talk' ? (
           <>
             <div className="bolo-thread" aria-live="polite">
-              {!booted && <p className="bolo-empty">Shuru ho raha hai…</p>}
+              {!booted && <p className="bolo-empty">{t('starting')}</p>}
 
               {messages.map((message) =>
                 message.from === 'user' ? (
@@ -422,14 +450,14 @@ export default function Voice() {
 
             {showButtons && (
               <div className="bolo-choices">
-                <p className="bolo-choices-intro">Ya phir yeh dabaiye:</p>
+                <p className="bolo-choices-intro">{t('or_tap')}</p>
                 <button
                   type="button"
                   className="bolo-choice"
                   onClick={() => sendPhrase('bijli ka bill kitna hai')}
                 >
                   <Receipt size={26} aria-hidden="true" />
-                  Bill suno
+                  {t('btn_hear')}
                 </button>
                 <button
                   type="button"
@@ -437,7 +465,7 @@ export default function Voice() {
                   onClick={() => sendPhrase('bill bhar do')}
                 >
                   <ListChecks size={26} aria-hidden="true" />
-                  Bill bharo
+                  {t('btn_pay')}
                 </button>
                 <button
                   type="button"
@@ -445,7 +473,7 @@ export default function Voice() {
                   onClick={() => sendPhrase('madad chahiye')}
                 >
                   <HelpCircle size={26} aria-hidden="true" />
-                  Madad
+                  {t('btn_help')}
                 </button>
               </div>
             )}
@@ -475,7 +503,7 @@ export default function Voice() {
             {/* Live transcript, so she or a family member can see what was
                 actually heard — not what we claim was said. */}
             <p className="bolo-live" aria-live="polite">
-              {interim || (listening ? 'Sun rahe hain…' : '')}
+              {interim || (listening ? t('listening_now') : '')}
             </p>
 
             <MicButton
@@ -488,10 +516,10 @@ export default function Voice() {
 
             <p className="bolo-engine">
               {!canListen
-                ? 'Chrome kholiye, ya neeche ke bade button dabaiye'
+                ? t('engine_none')
                 : engine === 'whisper'
-                  ? 'Awaaz Whisper se pehchani ja rahi hai'
-                  : 'Awaaz isi phone par pehchani ja rahi hai'}
+                  ? t('engine_whisper')
+                  : t('engine_browser')}
             </p>
           </div>
         </div>

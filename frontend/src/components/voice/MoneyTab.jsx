@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, Check, ChevronDown, Repeat, ShieldCheck, Users } from 'lucide-react';
+import { useI18n } from '../../i18n/useI18n';
 
 // "Kharche" — where the money went, what repeats, and what is waiting.
 //
@@ -17,6 +18,7 @@ function Money({ value }) {
 }
 
 function WhyTrail({ billId }) {
+  const { t } = useI18n();
   const [steps, setSteps] = useState(null);
   const [error, setError] = useState(false);
 
@@ -36,9 +38,9 @@ function WhyTrail({ billId }) {
     return () => { cancelled = true; };
   }, [billId]);
 
-  if (error) return <p className="bolo-why-empty">Record abhi nahi mil paaya.</p>;
-  if (!steps) return <p className="bolo-why-empty">Dekh rahe hain…</p>;
-  if (!steps.length) return <p className="bolo-why-empty">Koi record nahi hai.</p>;
+  if (error) return <p className="bolo-why-empty">{t('record_failed')}</p>;
+  if (!steps) return <p className="bolo-why-empty">{t('loading')}</p>;
+  if (!steps.length) return <p className="bolo-why-empty">{t('no_record')}</p>;
 
   return (
     <ol className="bolo-why">
@@ -53,6 +55,7 @@ function WhyTrail({ billId }) {
 }
 
 function PaidRow({ bill }) {
+  const { t, locale } = useI18n();
   const [open, setOpen] = useState(false);
   const blocked = bill.status === 'BLOCKED';
 
@@ -62,9 +65,10 @@ function PaidRow({ bill }) {
         <div>
           <p className="bolo-row-title">{bill.biller_name}</p>
           <p className="bolo-row-sub">
-            {new Date(bill.due_date).toLocaleDateString('en-IN', {
-              day: 'numeric', month: 'short', year: 'numeric',
-            })}
+            {new Date(bill.due_date).toLocaleDateString(
+              locale === 'hi' ? 'hi-IN' : 'en-IN',
+              { day: 'numeric', month: 'short', year: 'numeric' }
+            )}
             {' · '}
             {bill.reference}
           </p>
@@ -73,9 +77,9 @@ function PaidRow({ bill }) {
           <p className="bolo-row-amount"><Money value={bill.amount} /></p>
           <p className={`bolo-row-state${blocked ? ' bolo-row-state--bad' : ''}`}>
             {blocked ? (
-              <><AlertTriangle size={15} aria-hidden="true" /> Roka gaya</>
+              <><AlertTriangle size={15} aria-hidden="true" /> {t('blocked_chip')}</>
             ) : (
-              <><Check size={15} aria-hidden="true" /> Bhar diya</>
+              <><Check size={15} aria-hidden="true" /> {t('paid_chip')}</>
             )}
           </p>
         </div>
@@ -92,7 +96,7 @@ function PaidRow({ bill }) {
           aria-hidden="true"
           style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 120ms' }}
         />
-        Kyun? / Why
+        {t('why')}
       </button>
 
       {open && <WhyTrail billId={bill.id} />}
@@ -101,6 +105,7 @@ function PaidRow({ bill }) {
 }
 
 export default function MoneyTab({ onApproved }) {
+  const { t } = useI18n();
   const [data, setData] = useState(null);
   const [deciding, setDeciding] = useState(null);
 
@@ -137,21 +142,21 @@ export default function MoneyTab({ onApproved }) {
     }
   };
 
-  if (!data) return <p className="bolo-empty">Dekh rahe hain…</p>;
+  if (!data) return <p className="bolo-empty">{t('loading')}</p>;
 
   const { paid = [], recurring = [], approvals = [], spent_this_month: spent = 0 } = data;
 
   return (
     <div className="bolo-money">
       <section className="bolo-summary">
-        <p className="bolo-summary-label">Is mahine bhara</p>
+        <p className="bolo-summary-label">{t('spent_this_month')}</p>
         <p className="bolo-summary-figure"><Money value={spent} /></p>
       </section>
 
       {approvals.length > 0 && (
         <section>
           <h2 className="bolo-h2">
-            <Users size={20} aria-hidden="true" /> Manzoori ka intezaar
+            <Users size={20} aria-hidden="true" /> {t('awaiting_approval')}
           </h2>
           <ul className="bolo-rows">
             {approvals.map((approval) => (
@@ -161,8 +166,8 @@ export default function MoneyTab({ onApproved }) {
                     <p className="bolo-row-title">{approval.biller_name}</p>
                     <p className="bolo-row-sub">
                       {approval.approver_kind === 'TRUSTED_CONTACT' && approval.notified_contact
-                        ? `${approval.notified_contact} ko bheja gaya`
-                        : 'Aapki manzoori chahiye'}
+                        ? t('sent_to', approval.notified_contact)
+                        : t('needs_you')}
                     </p>
                   </div>
                   <p className="bolo-row-amount"><Money value={approval.amount} /></p>
@@ -177,7 +182,7 @@ export default function MoneyTab({ onApproved }) {
                     disabled={deciding === approval.id}
                     onClick={() => decide(approval.id, 'APPROVED')}
                   >
-                    <ShieldCheck size={19} aria-hidden="true" /> Manzoori dijiye
+                    <ShieldCheck size={19} aria-hidden="true" /> {t('approve')}
                   </button>
                   <button
                     type="button"
@@ -185,7 +190,7 @@ export default function MoneyTab({ onApproved }) {
                     disabled={deciding === approval.id}
                     onClick={() => decide(approval.id, 'REJECTED')}
                   >
-                    Mat bhariye
+                    {t('reject')}
                   </button>
                 </div>
               </li>
@@ -195,9 +200,9 @@ export default function MoneyTab({ onApproved }) {
       )}
 
       <section>
-        <h2 className="bolo-h2">Pichhle bill</h2>
+        <h2 className="bolo-h2">{t('past_bills')}</h2>
         {paid.length === 0 ? (
-          <p className="bolo-empty">Abhi koi bill nahi bhara gaya.</p>
+          <p className="bolo-empty">{t('no_bills_yet')}</p>
         ) : (
           <ul className="bolo-rows">
             {paid.map((bill) => <PaidRow key={bill.id} bill={bill} />)}
@@ -208,7 +213,7 @@ export default function MoneyTab({ onApproved }) {
       {recurring.length > 0 && (
         <section>
           <h2 className="bolo-h2">
-            <Repeat size={20} aria-hidden="true" /> Har mahine
+            <Repeat size={20} aria-hidden="true" /> {t('every_month')}
           </h2>
           <ul className="bolo-rows">
             {recurring.map((template) => (
@@ -217,7 +222,7 @@ export default function MoneyTab({ onApproved }) {
                   <div>
                     <p className="bolo-row-title">{template.biller_name}</p>
                     {template.day_of_month && (
-                      <p className="bolo-row-sub">Har mahine {template.day_of_month} tarikh</p>
+                      <p className="bolo-row-sub">{t('on_day', template.day_of_month)}</p>
                     )}
                   </div>
                   {template.amount && (

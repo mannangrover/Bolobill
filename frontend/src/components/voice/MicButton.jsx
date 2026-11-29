@@ -1,4 +1,5 @@
 import { Ear, Mic, Square, Volume2 } from 'lucide-react';
+import { useI18n } from '../../i18n/useI18n';
 
 // The only control most users will ever touch.
 //
@@ -11,31 +12,16 @@ import { Ear, Mic, Square, Volume2 } from 'lucide-react';
 // age) all cost colour discrimination before they cost reading.
 
 const STATES = {
-  speaking: {
-    icon: Volume2,
-    label: 'BoloBill bol raha hai',
-    aria: 'BoloBill is speaking',
-  },
-  listening: {
-    icon: Square,
-    label: 'Sun rahe hain — rokne ke liye dabaiye',
-    aria: 'Listening. Press to stop.',
-  },
-  idle: {
-    icon: Mic,
-    label: 'Bolne ke liye mic dabaiye',
-    aria: 'Press to speak',
-  },
-  blocked: {
-    icon: Ear,
-    label: 'Mic is browser mein nahi chalta',
-    aria: 'Microphone unavailable in this browser',
-  },
+  speaking: { icon: Volume2, key: 'mic_speaking', aria: 'BoloBill is speaking' },
+  listening: { icon: Square, key: 'mic_listening', aria: 'Listening. Press to stop.' },
+  idle: { icon: Mic, key: 'mic_idle', aria: 'Press to speak' },
+  blocked: { icon: Ear, key: 'mic_blocked', aria: 'Microphone unavailable in this browser' },
 };
 
 export default function MicButton({ listening, speaking, disabled, onStart, onStop }) {
+  const { t } = useI18n();
   const key = disabled ? 'blocked' : speaking ? 'speaking' : listening ? 'listening' : 'idle';
-  const { icon: Icon, label, aria } = STATES[key];
+  const { icon: Icon, key: labelKey, aria } = STATES[key];
 
   return (
     <>
@@ -57,7 +43,7 @@ export default function MicButton({ listening, speaking, disabled, onStart, onSt
         />
       </button>
 
-      <p className="bolo-mic-label" aria-live="polite">{label}</p>
+      <p className="bolo-mic-label" aria-live="polite">{t(labelKey)}</p>
     </>
   );
 }

@@ -4,6 +4,7 @@ import MotionProvider from './lib/MotionProvider';
 import { AuthProvider } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { ToastProvider } from './context/ToastContext';
+import { LanguageProvider } from './i18n';
 import PageLoader from './components/ui/PageLoader';
 
 // One product, two screens.
@@ -30,6 +31,7 @@ export default function App() {
       <MotionProvider>
         <ThemeProvider>
           <ToastProvider>
+            <LanguageProvider>
             <AuthProvider>
               <a
                 href="#main"
@@ -50,6 +52,7 @@ export default function App() {
                 </Routes>
               </Suspense>
             </AuthProvider>
+            </LanguageProvider>
           </ToastProvider>
         </ThemeProvider>
       </MotionProvider>

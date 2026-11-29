@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Check, Info, Mic, ShieldCheck, UserRound } from 'lucide-react';
 import LanguageSwitch from './LanguageSwitch';
+import { useI18n } from '../../i18n/useI18n';
 
 // Settings, and the "what can I say" list.
 //
@@ -13,16 +14,9 @@ import LanguageSwitch from './LanguageSwitch';
 // people cannot guess what to say, and a printed list of real sentences
 // fixes more than any amount of better recognition.
 
-const PHRASES = [
-  { say: 'Bijli ka bill kitna hai?', does: 'Reads the electricity bill out' },
-  { say: 'Kaunsa bill baaki hai?', does: 'Lists everything still due' },
-  { say: 'Bill bhar do', does: 'Starts a payment, then asks you to confirm' },
-  { say: 'Kya yeh bill sach hai?', does: 'Checks whether a message is really from the biller' },
-  { say: 'Last month ka bill kitna tha?', does: 'Compares with the previous month' },
-  { say: 'Ruko', does: 'Stops whatever is happening, at any point' },
-];
 
 export default function SettingsTab({ langMode, onLangChange, serverTranscription }) {
+  const { t } = useI18n();
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [saved, setSaved] = useState(false);
@@ -69,10 +63,8 @@ export default function SettingsTab({ langMode, onLangChange, serverTranscriptio
   return (
     <div className="bolo-settings">
       <section>
-        <h2 className="bolo-h2">Jawab ki bhasha</h2>
-        <p className="bolo-note">
-          "Apne aap" means BoloBill answers in whichever language you speak.
-        </p>
+        <h2 className="bolo-h2">{t('reply_language')}</h2>
+        <p className="bolo-note">{t('reply_language_note')}</p>
         <div className="bolo-lang-light">
           <LanguageSwitch value={langMode} onChange={onLangChange} />
         </div>
@@ -80,16 +72,13 @@ export default function SettingsTab({ langMode, onLangChange, serverTranscriptio
 
       <section>
         <h2 className="bolo-h2">
-          <UserRound size={20} aria-hidden="true" /> Bharosemand sadasya
+          <UserRound size={20} aria-hidden="true" /> {t('trusted_person')}
         </h2>
-        <p className="bolo-note">
-          If a bill looks unusual, BoloBill asks this person instead of asking
-          you in the moment. Leave it empty and every decision stays yours.
-        </p>
+        <p className="bolo-note">{t('trusted_person_note')}</p>
 
         <form className="bolo-form" onSubmit={save}>
           <label className="bolo-field">
-            <span>Naam</span>
+            <span>{t('field_name')}</span>
             <input
               type="text"
               value={name}
@@ -100,7 +89,7 @@ export default function SettingsTab({ langMode, onLangChange, serverTranscriptio
           </label>
 
           <label className="bolo-field">
-            <span>Phone number</span>
+            <span>{t('field_phone')}</span>
             <input
               type="tel"
               value={phone}
@@ -113,9 +102,9 @@ export default function SettingsTab({ langMode, onLangChange, serverTranscriptio
 
           <button type="submit" className="bolo-save" disabled={saving}>
             {saved ? (
-              <><Check size={20} aria-hidden="true" /> Save ho gaya</>
+              <><Check size={20} aria-hidden="true" /> {t('saved')}</>
             ) : (
-              <>{saving ? 'Save ho raha hai…' : 'Save kijiye'}</>
+              <>{saving ? t('saving') : t('save')}</>
             )}
           </button>
         </form>
@@ -123,13 +112,13 @@ export default function SettingsTab({ langMode, onLangChange, serverTranscriptio
 
       <section>
         <h2 className="bolo-h2">
-          <Mic size={20} aria-hidden="true" /> Aap kya keh sakte hain
+          <Mic size={20} aria-hidden="true" /> {t('what_to_say')}
         </h2>
         <ul className="bolo-phrases">
-          {PHRASES.map((phrase) => (
-            <li key={phrase.say}>
-              <p className="bolo-phrase">“{phrase.say}”</p>
-              <p className="bolo-phrase-does">{phrase.does}</p>
+          {t('phrases').map(([say, does]) => (
+            <li key={say}>
+              <p className="bolo-phrase">“{say}”</p>
+              <p className="bolo-phrase-does">{does}</p>
             </li>
           ))}
         </ul>
@@ -137,20 +126,17 @@ export default function SettingsTab({ langMode, onLangChange, serverTranscriptio
 
       <section>
         <h2 className="bolo-h2">
-          <ShieldCheck size={20} aria-hidden="true" /> Suraksha
+          <ShieldCheck size={20} aria-hidden="true" /> {t('safety')}
         </h2>
         <ul className="bolo-checks">
-          <li>Har bill ka sender jaancha jaata hai — asli biller ya nahi.</li>
-          <li>Bharat BillPay se amount milaya jaata hai.</li>
-          <li>Duplicate aur normal se zyada amount roka jaata hai.</li>
-          <li>Har payment se pehle naam, amount, aur PIN.</li>
+          {t('safety_points').map((point) => <li key={point}>{point}</li>)}
         </ul>
         <p className="bolo-note bolo-note--quiet">
           <Info size={16} aria-hidden="true" />
-          {serverTranscription
-            ? ' Awaaz Whisper se pehchani ja rahi hai.'
-            : ' Awaaz isi phone par pehchani ja rahi hai.'}
-          {' '}This is a prototype: payments are simulated and no real money moves.
+          {' '}
+          {serverTranscription ? t('engine_whisper') : t('engine_browser')}.
+          {' '}
+          {t('prototype_note')}
         </p>
       </section>
     </div>
