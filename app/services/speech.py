@@ -20,9 +20,9 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 
-from openai import AsyncOpenAI
 
 from app.config import settings
+from app.services.groq_client import call_groq, groq_available
 
 logger = logging.getLogger("bolobill.speech")
 
@@ -56,7 +56,7 @@ class SpeechNotConfigured(Exception):
 
 
 def server_transcription_available() -> bool:
-    return bool(settings.groq_api_key)
+    return groq_available()
 
 
 async def transcribe(audio: bytes, filename: str = "speech.webm",
@@ -64,7 +64,7 @@ async def transcribe(audio: bytes, filename: str = "speech.webm",
     """Transcribe recorded audio with Whisper. Raises SpeechNotConfigured when
     there is no key; raises the underlying error on a genuine API failure, so
     the caller can decide whether to fall back."""
-    if not settings.groq_api_key:
+    if not groq_available():
         raise SpeechNotConfigured("GROQ_API_KEY is not set")
 
     if not audio:
@@ -76,29 +76,28 @@ async def transcribe(audio: bytes, filename: str = "speech.webm",
             f"{MAX_AUDIO_BYTES // 1024} KB limit"
         )
 
-    client = AsyncOpenAI(
-        api_key=settings.groq_api_key,
-        base_url="https://api.groq.com/openai/v1",
-    )
-
     # Hindi is the default, but we pass None through untouched so Whisper can
     # auto-detect when the user has chosen English.
     target_language = language or settings.default_speech_language
 
-    response = await client.audio.transcriptions.create(
-        model=settings.groq_whisper_model,
-        file=(filename, audio),
-        language=target_language,
-        # Priming Whisper with the vocabulary it will actually hear. Biller
-        # names and Hinglish command words are exactly what a general model
-        # mangles, and a mangled biller name is a payment to the wrong place.
-        prompt=(
-            "Bijli, light, electricity, MSEDCL, Jio, mobile, recharge, "
-            "Mahanagar Gas, cylinder, paani, water, bill, kitna, aaya, "
-            "pay kar do, haan, theek hai, nahi, ruko, cancel, PIN, rupaye."
-        ),
-        temperature=0,
-    )
+    async def ask(client):
+        return await client.audio.transcriptions.create(
+            model=settings.groq_whisper_model,
+            file=(filename, audio),
+            language=target_language,
+            # Priming Whisper with the vocabulary it will actually hear.
+            # Biller names and Hinglish command words are exactly what a
+            # general model mangles, and a mangled biller name is a payment to
+            # the wrong place.
+            prompt=(
+                "Bijli, light, electricity, MSEDCL, Jio, mobile, recharge, "
+                "Mahanagar Gas, cylinder, paani, water, bill, kitna, aaya, "
+                "pay kar do, haan, theek hai, nahi, ruko, cancel, PIN, rupaye."
+            ),
+            temperature=0,
+        )
+
+    response = await call_groq(ask)
 
     text = (response.text or "").strip()
     logger.info("Whisper transcript (%d chars)", len(text))

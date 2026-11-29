@@ -22,6 +22,9 @@ class Settings(BaseSettings):
     # LLM Gateway (Groq, OpenAI-compatible API). If groq_api_key is not set,
     # the llm_action_proposal node falls back to its rule-based logic.
     groq_api_key: str | None = None
+    # A second key, tried only when the first is revoked, rate-limited or
+    # lacks access to the model. See app/services/groq_client.py.
+    groq_api_key_backup: str | None = None
     groq_model: str = "llama-3.3-70b-versatile"
 
     # Used to sign the login session cookie. Change this in production.

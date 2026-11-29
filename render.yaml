@@ -11,8 +11,10 @@
 # chat, or written in this file. One value is left for you, and it is
 # optional:
 #
-#   GROQ_API_KEY   without it the app uses the browser's own speech
-#                  recognition and rule-based decisions, and every screen works
+#   GROQ_API_KEY          without it the app uses the browser's own speech
+#                         recognition and rule-based decisions, and every
+#                         screen still works
+#   GROQ_API_KEY_BACKUP   optional second key, used only when the first fails
 #
 # HTTPS comes with the Render domain, which matters more than it sounds: the
 # microphone and the installable app are both refused by browsers over plain
@@ -41,6 +43,10 @@ services:
       - key: DB_HOST
         value: ""
       - key: GROQ_API_KEY
+        sync: false
+      # Tried only when the primary is revoked, rate-limited, or lacks access
+      # to the model. Optional.
+      - key: GROQ_API_KEY_BACKUP
         sync: false
       - key: GROQ_MODEL
         value: llama-3.3-70b-versatile

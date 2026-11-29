@@ -15,9 +15,9 @@ callers should catch the exception and fall back to rule-based logic
 import json
 from dataclasses import dataclass
 
-from openai import AsyncOpenAI
 
 from app.config import settings
+from app.services.groq_client import GroqNotConfigured, call_groq
 from app.core.enums import LLMAction
 
 SYSTEM_PROMPT = """You are BoloBill's bill-review assistant.
@@ -104,21 +104,22 @@ class LLMGatewayNotConfigured(Exception):
 
 
 async def propose_action(context: dict) -> LLMProposal:
-    if not settings.groq_api_key:
-        raise LLMGatewayNotConfigured("GROQ_API_KEY is not set")
+    async def ask(client):
+        return await client.chat.completions.create(
+            model=settings.groq_model,
+            messages=[
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user", "content": json.dumps(context, indent=2, default=str)},
+            ],
+            tools=[_TOOL_SCHEMA],
+            tool_choice={"type": "function", "function": {"name": "submit_bill_assessment"}},
+            temperature=0,
+        )
 
-    client = AsyncOpenAI(api_key=settings.groq_api_key, base_url="https://api.groq.com/openai/v1")
-
-    response = await client.chat.completions.create(
-        model=settings.groq_model,
-        messages=[
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": json.dumps(context, indent=2, default=str)},
-        ],
-        tools=[_TOOL_SCHEMA],
-        tool_choice={"type": "function", "function": {"name": "submit_bill_assessment"}},
-        temperature=0,
-    )
+    try:
+        response = await call_groq(ask)
+    except GroqNotConfigured as error:
+        raise LLMGatewayNotConfigured(str(error)) from error
 
     tool_call = response.choices[0].message.tool_calls[0]
     args = json.loads(tool_call.function.arguments)

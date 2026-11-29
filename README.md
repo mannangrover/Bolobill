@@ -210,6 +210,7 @@ Everything is optional. See [`.env.example`](.env.example).
 |---|---|---|
 | `DATABASE_URL` | the Compose Postgres | — |
 | `GROQ_API_KEY` | *(empty)* | Browser speech recognition; rule-based decisions |
+| `GROQ_API_KEY_BACKUP` | *(empty)* | No failover if the first key dies |
 | `GROQ_MODEL` | `llama-3.3-70b-versatile` | — |
 | `GROQ_WHISPER_MODEL` | `whisper-large-v3` | — |
 | `SESSION_SECRET_KEY` | dev value | Change for any real deployment |

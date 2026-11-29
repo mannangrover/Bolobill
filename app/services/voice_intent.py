@@ -24,9 +24,9 @@ import re
 from dataclasses import dataclass, field
 from enum import Enum
 
-from openai import AsyncOpenAI
 
 from app.config import settings
+from app.services.groq_client import call_groq, groq_available
 
 logger = logging.getLogger("bolobill.intent")
 
@@ -322,15 +322,11 @@ async def parse_intent_llm(transcript: str) -> VoiceIntent | None:
     """Second pass for utterances the rules could not place. Returns None if
     no key is configured or the call fails -- the caller keeps the rule
     result in that case, so this can never make things worse."""
-    if not settings.groq_api_key:
+    if not groq_available():
         return None
 
-    try:
-        client = AsyncOpenAI(
-            api_key=settings.groq_api_key,
-            base_url="https://api.groq.com/openai/v1",
-        )
-        response = await client.chat.completions.create(
+    async def ask(client):
+        return await client.chat.completions.create(
             model=settings.groq_model,
             messages=[
                 {"role": "system", "content": _LLM_SYSTEM},
@@ -340,6 +336,9 @@ async def parse_intent_llm(transcript: str) -> VoiceIntent | None:
             tool_choice={"type": "function", "function": {"name": "classify_utterance"}},
             temperature=0,
         )
+
+    try:
+        response = await call_groq(ask)
         args = json.loads(response.choices[0].message.tool_calls[0].function.arguments)
     except Exception:
         logger.warning("LLM intent classification failed; keeping rule result", exc_info=True)
