@@ -17,6 +17,10 @@ three real bills, one re-sent bill, and one scam message waiting in the inbox.
 
 ---
 
+**Live:** [bolobill-oxdz.onrender.com](https://bolobill-oxdz.onrender.com)
+— open it on a phone and press the microphone. The free instance sleeps after
+15 minutes of quiet, so the first request may take ~50 seconds to wake it.
+
 ## Try it in 60 seconds
 
 Press the mic and say any of these. Hindi, English or a mix of both:
