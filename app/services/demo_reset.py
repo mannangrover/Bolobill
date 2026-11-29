@@ -25,6 +25,7 @@ from app.models import (
     AuditEvent,
     Bill,
     LedgerEntry,
+    RecurringBillTemplate,
     SmsMessage,
     Transaction,
 )
@@ -62,12 +63,22 @@ async def reset_demo(session: AsyncSession) -> dict:
     # 4. Settled history back to PAID, in case a run changed one.
     await session.execute(update(Bill).values(status=BillStatus.PAID.value))
 
-    # 5. Opening balance.
+    # 5. Standing instructions active again, and forgetful about what they
+    #    already generated — otherwise "run the agents now" does nothing on
+    #    the second demo of the same month.
+    await session.execute(
+        update(RecurringBillTemplate).values(
+            is_active=True, last_generated_year=None, last_generated_month=None
+        )
+    )
+
+    # 6. Opening balance.
     await session.execute(update(Account).values(balance=OPENING_BALANCE))
 
     await session.commit()
 
     messages = await session.scalar(select(func.count()).select_from(SmsMessage))
+    agents = await session.scalar(select(func.count()).select_from(RecurringBillTemplate))
     history = await session.scalar(
         select(func.count()).select_from(Bill).where(Bill.status == BillStatus.PAID.value)
     )
@@ -75,6 +86,7 @@ async def reset_demo(session: AsyncSession) -> dict:
     return {
         "bills_removed": removed.rowcount or 0,
         "messages": messages or 0,
+        "agents": agents or 0,
         "history_bills": history or 0,
         "balance": OPENING_BALANCE,
         "history_intact": bool(history),

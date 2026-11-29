@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AlertTriangle, Check, ChevronDown, Repeat, ShieldCheck, Users } from 'lucide-react';
+import {
+  AlertTriangle, ArrowDownLeft, Building2, Check, ChevronDown,
+  Play, Repeat, ShieldCheck, Users,
+} from 'lucide-react';
 import { useI18n } from '../../i18n/useI18n';
 
 // "Kharche" — where the money went, what repeats, and what is waiting.
@@ -108,11 +111,16 @@ export default function MoneyTab({ onApproved }) {
   const { t } = useI18n();
   const [data, setData] = useState(null);
   const [deciding, setDeciding] = useState(null);
+  // 'idle' | 'running' | 'done' | 'failed'
+  const [agentRun, setAgentRun] = useState('idle');
+  const [agentResult, setAgentResult] = useState(null);
 
   // Shared by the first load and by the refresh after an approval, so the
   // list and the account can never disagree about what just happened.
   const load = useCallback(async () => {
-    const empty = { paid: [], recurring: [], approvals: [] };
+    const empty = {
+      paid: [], recurring: [], approvals: [], transactions: [], billers: [],
+    };
     try {
       const res = await fetch('/household/overview');
       return res.ok ? await res.json() : empty;
@@ -142,9 +150,33 @@ export default function MoneyTab({ onApproved }) {
     }
   };
 
+  // The agents, run on demand. This is the same code path the scheduler
+  // takes every hour, not a demo shortcut, so what you see here is what
+  // happens unattended at 3am. Each generated bill still goes through the
+  // full policy pipeline, which is why this can be offered as a button at
+  // all: it cannot pay anything the conversation would have refused.
+  const runAgents = async () => {
+    setAgentRun('running');
+    setAgentResult(null);
+    try {
+      const res = await fetch('/recurring/run-due', { method: 'POST' });
+      if (!res.ok) throw new Error('run failed');
+      const result = await res.json();
+      setAgentResult(result);
+      setAgentRun('done');
+      setData(await load());
+      onApproved?.();
+    } catch {
+      setAgentRun('failed');
+    }
+  };
+
   if (!data) return <p className="bolo-empty">{t('loading')}</p>;
 
-  const { paid = [], recurring = [], approvals = [], spent_this_month: spent = 0 } = data;
+  const {
+    paid = [], recurring = [], approvals = [], spent_this_month: spent = 0,
+    transactions = [], billers = [],
+  } = data;
 
   return (
     <div className="bolo-money">
@@ -213,21 +245,113 @@ export default function MoneyTab({ onApproved }) {
       {recurring.length > 0 && (
         <section>
           <h2 className="bolo-h2">
-            <Repeat size={20} aria-hidden="true" /> {t('every_month')}
+            <Repeat size={20} aria-hidden="true" /> {t('agents_heading')}
           </h2>
+          <p className="bolo-note">{t('agents_note')}</p>
           <ul className="bolo-rows">
             {recurring.map((template) => (
               <li key={template.id} className="bolo-row">
                 <div className="bolo-row-main">
                   <div>
                     <p className="bolo-row-title">{template.biller_name}</p>
-                    {template.day_of_month && (
-                      <p className="bolo-row-sub">{t('on_day', template.day_of_month)}</p>
-                    )}
+                    <p className="bolo-row-sub">
+                      {template.day_of_month ? t('on_day', template.day_of_month) : null}
+                      {template.next_run ? (
+                        <>
+                          {' · '}
+                          {t('next_on', new Date(template.next_run).toLocaleDateString(
+                            'en-IN', { day: 'numeric', month: 'short' },
+                          ))}
+                        </>
+                      ) : null}
+                    </p>
                   </div>
-                  {template.amount && (
-                    <p className="bolo-row-amount"><Money value={template.amount} /></p>
-                  )}
+                  <div className="bolo-row-right">
+                    {template.amount ? (
+                      <p className="bolo-row-amount"><Money value={template.amount} /></p>
+                    ) : null}
+                    <p className="bolo-row-state">
+                      {template.is_active ? t('agent_on') : t('agent_off')}
+                    </p>
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+
+          <button
+            type="button"
+            className="bolo-reset"
+            onClick={runAgents}
+            disabled={agentRun === 'running'}
+          >
+            <Play size={18} aria-hidden="true" />
+            {agentRun === 'running' ? t('agents_running') : t('agents_run_now')}
+          </button>
+          {agentRun === 'done' ? (
+            <p className="bolo-note" role="status">
+              {agentResult && typeof agentResult.generated === 'number'
+                ? t('agents_made', agentResult.generated)
+                : t('agents_done')}
+            </p>
+          ) : null}
+          {agentRun === 'failed' ? (
+            <p className="bolo-note bolo-note--error" role="alert">{t('agents_failed')}</p>
+          ) : null}
+        </section>
+      )}
+
+      {/* The ledger, as a bank statement rather than as bills. The same
+          events, but this view answers "did the money actually leave",
+          which is a different question from "was the bill paid". */}
+      {transactions.length > 0 && (
+        <section>
+          <h2 className="bolo-h2">
+            <ArrowDownLeft size={20} aria-hidden="true" /> {t('transactions_heading')}
+          </h2>
+          <ul className="bolo-rows">
+            {transactions.map((tx) => (
+              <li key={tx.id} className="bolo-row">
+                <div className="bolo-row-main">
+                  <div>
+                    <p className="bolo-row-title">{tx.biller_name}</p>
+                    <p className="bolo-row-sub">
+                      {new Date(tx.created_at).toLocaleString('en-IN', {
+                        day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit',
+                      })}
+                    </p>
+                  </div>
+                  <div className="bolo-row-right">
+                    <p className="bolo-row-amount">&minus;<Money value={tx.amount} /></p>
+                    <p className="bolo-row-state">{tx.status}</p>
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {/* Who we are allowed to pay. Worth showing plainly: a household that
+          knows this list is short also knows a message from anyone else
+          deserves suspicion. */}
+      {billers.length > 0 && (
+        <section>
+          <h2 className="bolo-h2">
+            <Building2 size={20} aria-hidden="true" /> {t('providers_heading')}
+          </h2>
+          <p className="bolo-note">{t('providers_note')}</p>
+          <ul className="bolo-rows">
+            {billers.map((biller) => (
+              <li key={biller.id} className="bolo-row">
+                <div className="bolo-row-main">
+                  <div>
+                    <p className="bolo-row-title">{biller.name}</p>
+                    {biller.reference ? (
+                      <p className="bolo-row-sub">{biller.reference}</p>
+                    ) : null}
+                  </div>
+                  <p className="bolo-row-state">{biller.category}</p>
                 </div>
               </li>
             ))}

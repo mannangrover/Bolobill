@@ -9,7 +9,7 @@ import { useI18n } from '../i18n/useI18n';
 import MicButton from '../components/voice/MicButton';
 import { Said, Heard, ReceiptCard } from '../components/voice/Utterance';
 import PinPad from '../components/voice/PinPad';
-import InboxList from '../components/voice/InboxList';
+import BillsTab from '../components/voice/BillsTab';
 import LanguageSwitch from '../components/voice/LanguageSwitch';
 import MoneyTab from '../components/voice/MoneyTab';
 import SettingsTab from '../components/voice/SettingsTab';
@@ -487,7 +487,7 @@ export default function Voice() {
             )}
           </>
         ) : tab === 'bills' ? (
-          <InboxList
+          <BillsTab
             messages={inbox}
             onPay={(message) => {
               setTab('talk');

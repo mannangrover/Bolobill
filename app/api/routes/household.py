@@ -16,8 +16,9 @@ between a screen that appears and a screen that is still spinning.
 
 from __future__ import annotations
 
+import calendar
 import uuid
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -38,6 +39,25 @@ from app.models import (
     User,
 )
 from app.services.speech import server_transcription_available
+
+
+def _next_run(today: date, day_of_month: int) -> date:
+    """When this standing instruction next comes round.
+
+    Clamped to the length of the month, so a bill set for the 31st still has
+    a date in February rather than silently disappearing from the forecast
+    for a month — which is exactly the kind of gap a household notices only
+    when a late fee arrives.
+    """
+    def clamp(year: int, month: int) -> date:
+        return date(year, month, min(day_of_month, calendar.monthrange(year, month)[1]))
+
+    this_month = clamp(today.year, today.month)
+    if this_month >= today:
+        return this_month
+    if today.month == 12:
+        return clamp(today.year + 1, 1)
+    return clamp(today.year, today.month + 1)
 
 router = APIRouter(prefix="/household", tags=["household"])
 
@@ -122,6 +142,9 @@ async def overview(
             "approvals": [],
             "spent_this_month": 0.0,
             "trusted_contact": current_user.trusted_contact_name,
+            "upcoming": [],
+            "transactions": [],
+            "billers": [],
         }
 
     settled = await db.execute(
@@ -168,19 +191,26 @@ async def overview(
         .join(Biller, RecurringBillTemplate.biller_id == Biller.id)
         .where(RecurringBillTemplate.account_id == account.id)
     )
-    recurring = [
-        {
-            "id": str(template.id),
-            "biller_name": biller.name,
-            "amount": (
-                float(template.expected_amount)
-                if getattr(template, "expected_amount", None) is not None
-                else None
-            ),
-            "day_of_month": getattr(template, "day_of_month", None),
-        }
-        for template, biller in templates.all()
-    ]
+    today = datetime.now(timezone.utc).date()
+    template_rows = templates.all()
+    recurring = []
+    for template, biller in template_rows:
+        day = getattr(template, "day_of_month", None)
+        recurring.append(
+            {
+                "id": str(template.id),
+                "biller_name": biller.name,
+                "amount": (
+                    float(template.expected_amount)
+                    if getattr(template, "expected_amount", None) is not None
+                    else None
+                ),
+                "day_of_month": day,
+                "is_active": bool(getattr(template, "is_active", True)),
+                "next_run": _next_run(today, day).isoformat() if day else None,
+            }
+        )
+    recurring.sort(key=lambda item: item["next_run"] or "9999")
 
     waiting = await db.execute(
         select(Approval, Bill, Biller)
@@ -203,10 +233,99 @@ async def overview(
         for approval, bill, biller in waiting.all()
     ]
 
+    # What is coming. Bills that exist and are not settled, plus a projection
+    # from each active standing instruction — because the question a household
+    # actually asks is "what do we owe next month", and half that answer has
+    # not been sent by any biller yet.
+    unresolved = await db.execute(
+        select(Bill, Biller)
+        .join(Biller, Bill.biller_id == Biller.id)
+        .where(Bill.account_id == account.id)
+        .where(Bill.status.notin_([BillStatus.PAID.value, BillStatus.BLOCKED.value]))
+        .order_by(Bill.due_date.asc())
+    )
+    upcoming = [
+        {
+            "id": str(bill.id),
+            "biller_name": biller.name,
+            "amount": float(bill.amount) if bill.amount is not None else None,
+            "due_date": bill.due_date.isoformat(),
+            "status": bill.status,
+            "source": "bill",
+        }
+        for bill, biller in unresolved.all()
+    ]
+    billed_already = {item["biller_name"] for item in upcoming}
+    for template, biller in template_rows:
+        day = getattr(template, "day_of_month", None)
+        if not getattr(template, "is_active", True) or day is None:
+            continue
+        # A projection would be noise next to a real bill from the same
+        # biller: the household would read it as owing twice.
+        if biller.name in billed_already:
+            continue
+        upcoming.append(
+            {
+                "id": f"projected-{template.id}",
+                "biller_name": biller.name,
+                "amount": (
+                    float(template.expected_amount)
+                    if getattr(template, "expected_amount", None) is not None
+                    else None
+                ),
+                "due_date": _next_run(today, day).isoformat(),
+                "status": "EXPECTED",
+                "source": "recurring_projection",
+            }
+        )
+    upcoming.sort(key=lambda item: item["due_date"])
+
+    horizon = (today + timedelta(days=35)).isoformat()
+    expected_total = round(
+        sum(item["amount"] or 0 for item in upcoming if item["due_date"] <= horizon), 2
+    )
+
+    # The ledger, as a bank statement rather than as bills.
+    tx_rows = await db.execute(
+        select(Transaction, Biller)
+        .join(Biller, Transaction.biller_id == Biller.id)
+        .where(Transaction.source_account_id == account.id)
+        .order_by(Transaction.created_at.desc())
+        .limit(30)
+    )
+    transactions = [
+        {
+            "id": str(tx.id),
+            "biller_name": biller.name,
+            "amount": float(tx.amount),
+            "status": tx.status,
+            "created_at": tx.created_at.isoformat(),
+        }
+        for tx, biller in tx_rows.all()
+    ]
+
+    await db.refresh(current_user, ["billers"])
+    billers_linked = sorted(
+        (
+            {
+                "id": str(b.id),
+                "name": b.name,
+                "category": b.category,
+                "reference": b.provider_reference,
+            }
+            for b in current_user.billers
+        ),
+        key=lambda b: b["name"],
+    )
+
     return {
         "paid": paid,
         "recurring": recurring,
         "approvals": approvals,
+        "upcoming": upcoming,
+        "expected_total": expected_total,
+        "transactions": transactions,
+        "billers": billers_linked,
         "spent_this_month": round(spent_this_month, 2),
         "balance": float(account.balance),
         "trusted_contact": current_user.trusted_contact_name,

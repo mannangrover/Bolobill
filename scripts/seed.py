@@ -26,7 +26,14 @@ from sqlalchemy import select  # noqa: E402
 from app.core.enums import BillStatus, SmsStatus  # noqa: E402
 from app.core.security import hash_password  # noqa: E402
 from app.db.session import AsyncSessionLocal  # noqa: E402
-from app.models import Account, Bill, Biller, SmsMessage, User  # noqa: E402
+from app.models import (  # noqa: E402
+    Account,
+    Bill,
+    Biller,
+    RecurringBillTemplate,
+    SmsMessage,
+    User,
+)
 
 DEMO_EMAIL = "demo@bolobill.app"
 DEMO_PASSWORD = "demo123"
@@ -45,6 +52,23 @@ BILLERS = [
     ("Mahanagar Gas", "GAS", "PNG No. 2205-5890-13"),
     ("BMC Water Supply", "WATER", "Consumer No. 4410-8822-05"),
 ]
+
+# What repeats, and roughly when. These are the standing instructions the
+# household has already given — the thing the product calls an "agent" — and
+# they do two jobs at once: run-due generates next month's bill from them,
+# and /bills/upcoming projects them forward so the household can see what is
+# coming before any bill has arrived.
+#
+# The days are the real billing cycles of these four utilities, staggered
+# across the month the way a household's actually are, so the forecast is not
+# four bills landing on the same morning.
+RECURRING = {
+    # biller name          (expected amount, day of month)
+    "MSEDCL Electricity":  (1175.00, 5),
+    "Jio Mobile":          (349.00, 8),
+    "Mahanagar Gas":       (612.00, 12),
+    "BMC Water Supply":    (288.00, 20),
+}
 
 # Three months of settled bills per biller, oldest first. These are what the
 # anomaly check averages against, and what "last month ka bill kitna tha?"
@@ -232,6 +256,27 @@ async def seed() -> None:
             print("history: 3 settled months for each of 4 billers")
         else:
             print("history already present")
+
+        # --- What repeats ------------------------------------------------
+        existing_recurring = await session.scalar(
+            select(RecurringBillTemplate.id)
+            .where(RecurringBillTemplate.account_id == account.id)
+            .limit(1)
+        )
+        if existing_recurring is None:
+            for name, (expected, day) in RECURRING.items():
+                session.add(
+                    RecurringBillTemplate(
+                        account_id=account.id,
+                        biller_id=billers[name].id,
+                        expected_amount=expected,
+                        day_of_month=day,
+                        is_active=True,
+                    )
+                )
+            print(f"recurring: {len(RECURRING)} standing instructions")
+        else:
+            print("recurring already present")
 
         # --- The inbox ---------------------------------------------------
         existing_sms = await session.scalar(

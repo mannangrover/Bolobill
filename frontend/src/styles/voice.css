@@ -1164,3 +1164,54 @@
     padding: 14px 4px;
   }
 }
+
+/* ── What is coming ──────────────────────────────────────────── */
+
+.bolo-bills-tab { display: flex; flex-direction: column; gap: 26px; }
+
+.bolo-forecast-total {
+  border: 2px solid var(--forest);
+  border-radius: 14px;
+  padding: 16px 18px;
+  margin-bottom: 16px;
+  background: var(--forest-soft);
+}
+
+.bolo-forecast-label { margin: 0; font-size: 15px; font-weight: 600; }
+.bolo-forecast-figure {
+  margin: 2px 0 0;
+  font-size: 40px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+}
+.bolo-forecast-note { margin: 6px 0 0; font-size: 15px; font-weight: 600; }
+
+/* Not enough money is the one number on this screen that needs acting on,
+   so it is stated in words as well as colour — the same rule the rest of
+   the app follows for blocked payments. */
+.bolo-forecast-note--short { color: var(--danger); }
+
+/* An estimate must never read as a bill. Lighter, dashed, and labelled in
+   words: someone budgeting against a guess they took for a fact is the
+   failure this styling exists to prevent. */
+.bolo-row--expected {
+  border-style: dashed;
+  background: transparent;
+}
+
+.bolo-guess {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--forest-soft);
+  color: var(--forest);
+  font-size: 13px;
+  font-weight: 700;
+  vertical-align: 2px;
+}
+
+.bolo-soon { color: var(--marigold-hover); font-weight: 700; }
