@@ -1498,6 +1498,7 @@
   vertical-align: 2px;
 }
 
+.bolo-when { white-space: nowrap; }
 .bolo-soon { color: var(--marigold-hover); font-weight: 700; }
 
 /* ── Wide screens ────────────────────────────────────────────── */

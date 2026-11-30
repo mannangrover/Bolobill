@@ -89,8 +89,14 @@ export default function Forecast({ upcoming = [], expectedTotal = 0, balance = n
                       locale === 'hi' ? 'hi-IN' : 'en-IN',
                       { day: 'numeric', month: 'long' }
                     )}
-                    {' · '}
-                    <span className={days <= 3 ? 'bolo-soon' : undefined}>
+                    {/* The separator belongs to the part that follows it.
+                        Left as its own text node it stayed behind on the
+                        first line when the row wrapped, trailing a dot
+                        after the date. */}
+                    <span
+                      className={`bolo-when${days <= 3 ? ' bolo-soon' : ''}`}
+                    >
+                      {' · '}
                       <Clock3 size={13} aria-hidden="true" style={{ verticalAlign: '-2px' }} />
                       {' '}
                       {days <= 0 ? t('due_today') : t('in_days', days)}
