@@ -81,6 +81,12 @@
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
+  /* The page bed is painted here, once, edge to edge. It used to be set on
+     .bolo-alert-wrap / .bolo-tabs / .bolo-body instead — which is fine until
+     the 960px breakpoint caps those at 1120px, at which point the bed stops
+     at the box edge and the white body background shows through as two
+     stripes down the sides of the window. */
+  background: var(--shell);
 }
 
 .bolo *,
@@ -206,7 +212,6 @@
 .bolo-alert-wrap {
   width: 100%;
   padding: 16px 20px 0;
-  background: var(--shell);
 }
 
 .bolo-alert {
@@ -287,7 +292,6 @@
    legible across the room, which is the distance a phone is held at when
    someone is looking for their glasses. */
 .bolo-tabs {
-  background: var(--shell);
   padding: 16px 20px 14px;
 }
 
@@ -349,7 +353,6 @@
   flex: 1;
   display: flex;
   flex-direction: column;
-  background: var(--shell);
 }
 
 .bolo-main {
