@@ -198,7 +198,7 @@ pip install -r requirements-dev.txt
 pytest -q
 ```
 
-46 tests, no database and no network. They cover the paths where a wrong
+78 tests, no database and no network. They cover the paths where a wrong
 answer costs a user money: scam senders, coercive wording, duplicates,
 anomalies, misheard consent, and the spoken number itself.
 
