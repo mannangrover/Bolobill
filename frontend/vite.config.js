@@ -1,8 +1,11 @@
+import process from 'node:process'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
-const API_TARGET = 'http://127.0.0.1:8000'
+// Overridable, because port 8000 is a popular place for someone else's
+// dev server to already be listening.
+const API_TARGET = process.env.BOLOBILL_API || 'http://127.0.0.1:8000'
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -13,6 +16,8 @@ export default defineConfig({
     emptyOutDir: true,
   },
   server: {
+    port: 5174,
+    strictPort: true,
     proxy: {
       '/auth': API_TARGET,
       '/bills': API_TARGET,

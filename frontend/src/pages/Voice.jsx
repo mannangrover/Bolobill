@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  AlertTriangle, Home, HelpCircle, IndianRupee, ListChecks,
-  Mic, Receipt, Settings, Wallet,
+  CalendarClock, Home, HelpCircle, IndianRupee, ListChecks,
+  Mic, Receipt, Settings, ShieldAlert, Wallet, AlertTriangle,
 } from 'lucide-react';
 import { useSpeech } from '../hooks/useSpeech';
 import { useI18n } from '../i18n/useI18n';
@@ -31,6 +31,15 @@ const TABS = [
   { id: 'settings', key: 'tab_settings', icon: Settings },
 ];
 
+// The sentences we put in front of a new user. Each chip sends the exact
+// words it shows, so tapping is also a lesson in what to say out loud.
+const SUGGESTIONS = [
+  { key: 'say_hear', icon: Receipt },
+  { key: 'say_pay', icon: ListChecks },
+  { key: 'say_due', icon: CalendarClock },
+  { key: 'say_help', icon: HelpCircle },
+];
+
 let messageKey = 0;
 const nextKey = () => { messageKey += 1; return messageKey; };
 
@@ -42,6 +51,9 @@ export default function Voice() {
   const [pending, setPending] = useState(null);
   const [showPin, setShowPin] = useState(false);
   const [paying, setPaying] = useState(false);
+  // The gap between the user stopping and the answer arriving. Previously
+  // unmarked, which on a slow connection reads as the app having died.
+  const [thinking, setThinking] = useState(false);
   const [failures, setFailures] = useState(0);
   const [showButtons, setShowButtons] = useState(false);
   const [account, setAccount] = useState(null);
@@ -210,6 +222,7 @@ export default function Voice() {
   }, [push, speak]);
 
   const sendTurn = useCallback(async (payload) => {
+    setThinking(true);
     try {
       const res = await fetch('/voice/turn', {
         method: 'POST',
@@ -232,6 +245,8 @@ export default function Voice() {
         english: 'Could not reach the server. Please try again.',
         tone: 'warn',
       });
+    } finally {
+      setThinking(false);
     }
   }, [applyReply, push]);
 
@@ -373,65 +388,103 @@ export default function Voice() {
   return (
     <div className="bolo">
       <header className="bolo-top">
-        <div className="bolo-top-row">
-          <div>
+        <div className="bolo-top-inner">
+          {/* One row, not two. The wordmark, the balance and the two chrome
+              controls used to occupy a header band and a separate meta
+              strip below it, which cost about 90px of a phone screen
+              before the user had seen anything of their own. */}
+          <div className="bolo-brand">
             <h1 className="bolo-wordmark">BoloBill</h1>
+            {/* First name only. "Hello, Kamla Devi" wrapped to two lines
+                on a 390px phone and shoved the language switch into it;
+                a greeting is not the place to print a full legal name. */}
             <p className="bolo-greet">
-              {profile?.name ? t('greeting', profile.name) : t('tagline')}
+              {profile?.name
+                ? t('greeting', profile.name.trim().split(/\s+/)[0])
+                : t('tagline')}
             </p>
           </div>
-          {account && (
-            <div>
-              <p className="bolo-balance-label">
-                <Wallet size={15} style={{ verticalAlign: '-2px' }} aria-hidden="true" /> {t('balance')}
-              </p>
-              <p className="bolo-balance">
-                ₹{Number(account.balance).toLocaleString('en-IN')}
-              </p>
+
+          <div className="bolo-top-right">
+            <LanguageSwitch value={langMode} onChange={setLangMode} />
+            {/* The way back out to the site. A Link, not an anchor, so it
+                does not reload the bundle. */}
+            <Link to="/" className="bolo-home" aria-label={t('go_home')}>
+              <Home size={19} aria-hidden="true" />
+              <span className="bolo-home-text">{t('go_home')}</span>
+            </Link>
+          </div>
+        </div>
+
+        {account && (
+          /* The balance, raised off the band onto its own card. It is the
+             number the whole screen is judged against — whether a bill can
+             be paid at all — so it reads as an object rather than as a
+             caption in the corner. */
+          <div className="bolo-balance-card">
+            <div className="bolo-balance-inner">
+            <p className="bolo-balance-label">
+              <Wallet size={17} aria-hidden="true" /> {t('balance')}
+            </p>
+            <p className="bolo-balance">
+              <span className="bolo-rupee">₹</span>
+              {Number(account.balance).toLocaleString('en-IN')}
+            </p>
             </div>
-          )}
-        </div>
-        <div className="bolo-top-meta">
-          <LanguageSwitch value={langMode} onChange={setLangMode} />
-          {/* The way back out to the site. A Link, not an anchor, so it does
-              not reload the bundle — and it keeps the label short because
-              this row already carries the language switch. */}
-          <Link to="/" className="bolo-home">
-            <Home size={18} aria-hidden="true" />
-            {t('go_home')}
-          </Link>
-        </div>
+          </div>
+        )}
       </header>
 
       {blockedCount > 0 && (
-        <div className="bolo-alert" role="status">
-          <div className="bolo-alert-inner">
-            <AlertTriangle size={22} aria-hidden="true" />
-            <span>
-              {blockedCount === 1 ? t('blocked_one') : t('blocked_many', blockedCount)}
+        /* Not a full-bleed red stripe any more. A stripe that spans the
+           window reads as chrome — a cookie bar — and gets skipped. This
+           sits in the content column, at card width, where the user is
+           already looking, and says what to do about it. */
+        <div className="bolo-alert-wrap">
+          <div className="bolo-alert" role="status">
+            <span className="bolo-alert-icon" aria-hidden="true">
+              <ShieldAlert size={24} />
             </span>
+            <div>
+              <p className="bolo-alert-title">
+                {blockedCount === 1 ? t('blocked_one') : t('blocked_many', blockedCount)}
+              </p>
+              <p className="bolo-alert-sub">{t('blocked_sub')}</p>
+            </div>
+            <button
+              type="button"
+              className="bolo-alert-cta"
+              onClick={() => setTab('bills')}
+            >
+              {t('blocked_see')}
+            </button>
           </div>
         </div>
       )}
 
       <nav className="bolo-tabs" aria-label="Sections">
-        {TABS.map(({ id, key: tabKey, icon: Icon }) => (
-          <button
-            key={id}
-            type="button"
-            className="bolo-tab"
-            onClick={() => setTab(id)}
-            aria-current={tab === id ? 'page' : undefined}
-          >
-            <Icon size={22} aria-hidden="true" />
-            {t(tabKey)}
-            {id === 'bills' && blockedCount > 0 && (
-              <span className="bolo-tab-count">{blockedCount}</span>
-            )}
-          </button>
-        ))}
+        <div className="bolo-tabs-inner">
+          <div className="bolo-tabs-bar">
+          {TABS.map(({ id, key: tabKey, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              className="bolo-tab"
+              onClick={() => setTab(id)}
+              aria-current={tab === id ? 'page' : undefined}
+            >
+              <Icon size={21} aria-hidden="true" />
+              <span className="bolo-tab-text">{t(tabKey)}</span>
+              {id === 'bills' && blockedCount > 0 && (
+                <span className="bolo-tab-count">{blockedCount}</span>
+              )}
+            </button>
+          ))}
+          </div>
+        </div>
       </nav>
 
+      <div className={`bolo-body${tab === 'talk' ? ' bolo-body--talk' : ''}`}>
       <main id="main" className="bolo-main">
         {tab === 'talk' ? (
           <>
@@ -456,35 +509,6 @@ export default function Voice() {
               <div ref={transcriptEndRef} />
             </div>
 
-            {showButtons && (
-              <div className="bolo-choices">
-                <p className="bolo-choices-intro">{t('or_tap')}</p>
-                <button
-                  type="button"
-                  className="bolo-choice"
-                  onClick={() => sendPhrase('bijli ka bill kitna hai')}
-                >
-                  <Receipt size={26} aria-hidden="true" />
-                  {t('btn_hear')}
-                </button>
-                <button
-                  type="button"
-                  className="bolo-choice"
-                  onClick={() => sendPhrase('bill bhar do')}
-                >
-                  <ListChecks size={26} aria-hidden="true" />
-                  {t('btn_pay')}
-                </button>
-                <button
-                  type="button"
-                  className="bolo-choice"
-                  onClick={() => sendPhrase('madad chahiye')}
-                >
-                  <HelpCircle size={26} aria-hidden="true" />
-                  {t('btn_help')}
-                </button>
-              </div>
-            )}
           </>
         ) : tab === 'bills' ? (
           <BillsTab
@@ -506,8 +530,13 @@ export default function Voice() {
       </main>
 
       {tab === 'talk' && (
-        <div className="bolo-dock">
-          <div className="bolo-dock-inner">
+        /* The voice stage. On a phone it is docked to the bottom, under
+           the thumb; from 960px up it moves into its own column beside
+           the conversation, which is the only way the microphone stays
+           the centre of attention on a wide screen rather than a control
+           stranded at the foot of a mostly empty page. */
+        <aside className="bolo-stage" aria-label="Voice control">
+          <div className="bolo-stage-inner">
             {/* Live transcript, so she or a family member can see what was
                 actually heard — not what we claim was said. */}
             <p className="bolo-live" aria-live="polite">
@@ -517,6 +546,7 @@ export default function Voice() {
             <MicButton
               listening={listening}
               speaking={speaking}
+              thinking={thinking}
               disabled={!canListen || paying}
               onStart={startListening}
               onStop={stopListening}
@@ -529,9 +559,38 @@ export default function Voice() {
                   ? t('engine_whisper')
                   : t('engine_browser')}
             </p>
+
+            {/* What to say. Previously these appeared only after the user
+                had already failed twice, which is the wrong moment: by
+                then they have learnt the app does not understand them.
+                Showing the sentences up front teaches the vocabulary
+                before it is needed, and each chip sends exactly the
+                sentence it displays — so tapping one is a demonstration
+                of a phrase that will work out loud next time. */}
+            <div className={`bolo-suggest${showButtons ? ' bolo-suggest--urged' : ''}`}>
+              <p className="bolo-suggest-intro">
+                {showButtons ? t('or_tap') : t('try_saying')}
+              </p>
+              <ul className="bolo-chips">
+                {SUGGESTIONS.map(({ key, icon: Icon }) => (
+                  <li key={key}>
+                    <button
+                      type="button"
+                      className="bolo-chip"
+                      onClick={() => sendPhrase(t(key))}
+                      disabled={paying}
+                    >
+                      <Icon size={19} aria-hidden="true" />
+                      <span>{t(key)}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
           </div>
-        </div>
+        </aside>
       )}
+      </div>
 
       {showPin && pending && (
         <PinPad

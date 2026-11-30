@@ -14,7 +14,11 @@ createRoot(document.getElementById('root')).render(
 //
 // Only over HTTPS or on localhost — browsers refuse it elsewhere, and a
 // rejected registration logs a confusing error, so we skip it instead.
-if ('serviceWorker' in navigator) {
+//
+// Never in development. The worker caches the built shell, which in dev is
+// a stale copy of a module graph Vite is actively replacing: edits appear
+// not to take, and the reflex is to go looking for the bug in the CSS.
+if ('serviceWorker' in navigator && !import.meta.env.DEV) {
   const secure = window.isSecureContext;
   if (secure) {
     window.addEventListener('load', () => {
